@@ -61,6 +61,31 @@ bundle de `D:\WSL-backup`.
 2. `cargo`/`rustup` no están en `PATH` de shells no interactivos → todos los scripts deben
    hacer `export PATH="$HOME/.cargo/bin:$PATH"`.
 
+
+## Arranque: bitácora de intentos (2026-11-30)
+
+Objetivo: consola serie con marcador `RINUX_BOOT_COMPLETE`. **Estado: NO verificado todavía.**
+
+| # | Método | Resultado | Causa raíz observada |
+|---|---|---|---|
+| 1 | `-kernel` ELF (multiboot2) | FAIL | QEMU solo implementa Multiboot v1: "Cannot load x86-64 image, give a 32bit one" |
+| 2 | ISO OSDK + BIOS (SeaBIOS) | FAIL | se queda en "Booting from DVD/CD..." (GRUB sin salida serie) |
+| 3 | ISO OSDK + OVMF | FAIL | la ISO no era híbrida (faltaba `grub-efi-amd64-bin`) |
+| 4 | ISO OSDK híbrida + OVMF | FAIL | GRUB: "no suitable video mode found" |
+| 5 | ISO propia, GRUB serie, mb2 | FAIL | mismo error de vídeo (GRUB intenta modo gráfico) |
+| 6 | ISO propia + `insmod all_video` + `gfxpayload=keep` | PARCIAL | desaparece el error de vídeo; aparece "WARNING: no console will be available to OS" y no continúa |
+| 7 | `linux-efi-handover64` con `linuxefi` | FAIL | `linuxefi` no existe en GRUB 2.14 |
+| 8 | idem con `linux` | FAIL | "invalid magic number": el artefacto no es bzImage (el protocolo GRUB no cambia el binario) |
+| 9 | PVH (`--features pvh_boot`) + `-kernel` | PARCIAL | QEMU acepta y arranca ("Booting from ROM.."), nota `.note.Xen` presente, pero **sin salida** por serie ni por `hvc0` |
+| 10 | ISO + `--strip-elf` | en curso | hipótesis: carga lenta de un ELF de 159 MB por CD emulado |
+
+Lecciones:
+- El protocolo de arranque **se elige al compilar** (features), no solo en la config de GRUB.
+- La ruta soportada por Asterinas es GRUB + OVMF con `-display vnc`; reproduciendo su
+  `tools/qemu_args.sh` (chardev mux + `isa-debug-exit`) es la referencia a batir.
+- Falta un paso de diagnóstico decisivo: ver por qué el kernel no emite tras el salto (GDB en
+  `-s -S` o `-d int`), que es la siguiente acción si el intento 10 falla.
+
 ## Siguiente objetivo
 
 Arrancar una imagen real en QEMU dentro de WSL y capturar el log de arranque como evidencia

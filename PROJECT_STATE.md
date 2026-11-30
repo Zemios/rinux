@@ -40,7 +40,7 @@
 ## Incidente 0001 (2026-11-30)
 
 Pérdida del vhdx de WSL por `wsl --unregister` sobre una distro importada in-place. Detalle y
-medidas correctivas en `documentation/incidents/0001-pérdida-vhdx-wsl.md`. El repo se recuperó del
+medidas correctivas en `documentation/incidents/0001-wsl-vhdx-loss.md`. El repo se recuperó del
 bundle de `D:\WSL-backup`.
 
 ## Entorno reconstruido (verificado 2026-11-30, tras incidente)

@@ -30,16 +30,21 @@ ACCEL=""
 if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then ACCEL="-enable-kvm -cpu host"; else echo "AVISO: sin KVM, TCG (lento)" >&2; ACCEL="-cpu max"; fi
 
 ARGS=(-nographic -no-reboot -m "$MEM" -smp "$CPUS" $ACCEL
-      -append "$APPEND" -serial "file:$LOG" -display none -monitor none)
+      -serial "file:$LOG" -display none -monitor none)
 if [ -n "$CDROM" ]; then
+  # Con ISO manda la cmdline de GRUB: -append no es valido aqui.
   [ -f "$CDROM" ] || { echo "FALLO: no existe $CDROM" >&2; exit 2; }
   ARGS+=(-cdrom "$CDROM" -boot d)
 else
   [ -f "$KERNEL" ] || { echo "FALLO: no existe el kernel $KERNEL" >&2; exit 2; }
-  ARGS+=(-kernel "$KERNEL")
+  ARGS+=(-kernel "$KERNEL" -append "$APPEND")
   [ -n "$INITRD" ] && [ "$INITRD" != "none" ] && ARGS+=(-initrd "$INITRD")
 fi
-[ ${#EXTRA[@]} -gt 0 ] && ARGS+=("${EXTRA[@]}")
+# --extra admite varios tokens en un solo argumento ("-machine q35 -smp 4")
+for e in "${EXTRA[@]:-}"; do
+  read -r -a parts <<< "$e"
+  ARGS+=("${parts[@]}")
+done
 
 echo "== qemu: ${ARGS[*]}"
 echo "== log: $LOG"

@@ -34,7 +34,7 @@
 | Documentación base | implementado (parcial) | README, AGENTS, este fichero |
 | Investigación de ecosistema | en curso (subagentes) | `research/` |
 | Toolchain kernel en WSL | en curso | `make setup` |
-| Arranque verificable en QEMU | **probado** (no estable: init se reinicia) | `tests/evidence/boot-2026-11-30.txt` |
+| Arranque verificable en QEMU | **validado** (3/3 `make boot` PASS; init aún se reinicia) | `tests/evidence/boot-2026-11-30.txt` |
 
 
 ## Incidente 0001 (2026-11-30)
@@ -100,6 +100,11 @@ Lo que **no** está validado todavía:
 - El init se **reinicia en bucle** (PID 1 muere tras el montaje); hay que diagnosticarlo.
 - Solo 2 vCPU, sin red, sin FS persistente, sin LTP.
 - No hay test automático de no-regresión en cada commit (`make boot` existe, pero no CI aún).
+
+## Reproducibilidad (criterio de Fase 1)
+
+`make boot` ejecutado **3 veces consecutivas: PASS 3/3** (2026-11-30 20:12). Cada ejecución
+reconstruye initramfs + ISO y arranca en QEMU hasta el marcador.
 
 ## Cómo reproducir
 

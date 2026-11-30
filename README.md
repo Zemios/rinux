@@ -127,17 +127,16 @@ definition of "it boots".
 ## Repository layout
 
 ```
-kernel/          our kernel-side code (safe Rust) — currently empty by design
-kernel/base/     vendored base kernel (by commit) — phase 2
-patches/         our patches against the base, each one justified
-boot/            GRUB config, initramfs, boot harness
-scripts/         setup, doctor, build, run, ISO, unsafe audit, boot harness
-documentation/   ADRs, incidents, design notes
-research/        investigations with sources and evidence
-tests/           evidence artefacts (logs are git-ignored, excerpts are not)
-distribution/    image, atomic updates, rollback (phase 4)
-userspace/       init and tools (phase 4)
+kernel/          our side of the kernel (safe Rust) — empty until phase 2, see its README
+boot/            GRUB config, initramfs, boot path
+scripts/         setup, doctor, build, run, ISO, unsafe audit, QEMU boot harness
+documentation/   ADRs, incident log, design notes
+research/        investigations with sources, evidence and rejected approaches
+tests/           evidence excerpts (raw QEMU logs are git-ignored)
 ```
+
+New top-level directories appear only when a component actually needs one. Empty scaffolding is
+how projects pretend to have architecture without having any.
 
 Project-wide rules for humans and AI agents live in [`AGENTS.md`](AGENTS.md).
 The current, verifiable state lives in [`PROJECT_STATE.md`](PROJECT_STATE.md).

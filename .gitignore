@@ -7,3 +7,6 @@ build/
 node_modules/
 *.log
 qemu-*.pid
+
+# artefactos de pruebas (logs de QEMU, ISOs, kernels construidos)
+tests/artifacts/

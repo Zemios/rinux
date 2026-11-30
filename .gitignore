@@ -1,0 +1,9 @@
+target/
+*.img
+*.iso
+build/
+.out/
+.venv/
+node_modules/
+*.log
+qemu-*.pid

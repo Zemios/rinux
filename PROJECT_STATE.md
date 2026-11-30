@@ -36,6 +36,24 @@
 | Toolchain kernel en WSL | en curso | `make setup` |
 | Arranque verificable en QEMU | **no iniciado** | — |
 
+
+## Incidente 0001 (2026-11-30)
+
+Pérdida del vhdx de WSL por `wsl --unregister` sobre una distro importada in-place. Detalle y
+medidas correctivas en `documentation/incidents/0001-pérdida-vhdx-wsl.md`. El repo se recuperó del
+bundle de `D:\WSL-backup`.
+
+## Entorno reconstruido (verificado 2026-11-30, tras incidente)
+
+| Hecho | Evidencia |
+|---|---|
+| Distro Ubuntu nueva en `D:\WSL\Ubuntu` (no en C:) | `wsl --install --location` |
+| QEMU 10.2.1, gcc, make, busybox, xorriso, OVMF | `qemu-system-x86_64 --version` |
+| `atton` con sudo NOPASSWD y grupo `kvm` | `id -nG`, `sudo -n true` |
+| KVM accesible (RW) | `ls -l /dev/kvm` |
+| Rust + nightly-2026-11-16 (pin de Asterinas) + nightly | `rustup toolchain list` |
+| Repo restaurado desde bundle | `git log` |
+
 ## Errores conocidos
 
 1. `/dev/kvm` sin permisos para el usuario → QEMU iría por TCG (10-50x más lento). Pendiente:

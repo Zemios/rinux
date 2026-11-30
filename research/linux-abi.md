@@ -9,9 +9,9 @@ Fuente: host Ubuntu 24.04 (kernel 6.6.87, WSL2) + upstream torvalds/linux master
 | Host /usr/include/x86_64-linux-gnu/asm/unistd_64.h | `grep -c '^#define __NR'` | 385 defines distintos |
 | Host max __NR | `... | grep -oE '[0-9]+$' | sort -n | tail -1` | 471 (huecos por syscalls retiradas) |
 | Upstream master arch/x86/entry/syscalls/syscall_64.tbl (URL raw.githubusercontent.com/torvalds/linux/master/...) | `grep -vE '^(#|$)' | wc -l` | 422 entradas (339 common + 47 "64" + 36 x32) |
-| Upstream distinct names | awk $3 | sort -u | 386 |
+| Upstream distinct names | `awk {print $3} | sort -u` | 386 |
 | Upstream max nr | 547 | |
-| Diferencia host vs upstream | comm -23 | upstream tiene 1 extra: fchroot |
+| Diferencia host vs upstream | `comm -23` | upstream tiene 1 extra: fchroot |
 
 Conclusion: superficie real ~385-386 nombres de syscall en x86-64 (native 64-bit). El .tbl suma 422 lineas porque incluye ABI x32 y syscalls retiradas.
 
@@ -61,7 +61,7 @@ Orden de implementacion recomendado (dependencias):
 - Syscall return: rax = resultado o -errno (negativo). glibc convierte a errno global y devuelve -1. Convencion Linux. Fuente: ABI x86-64 System V + kernel entry.
 - errno: numeracion asm-generic (EPERM=1 ... EHWPOISON=133, ENOSYS=38). Lista en /usr/include/asm-generic/errno-base.h y errno.h (verificado).
 - ERESTARTSYS=512, ERESTARTNOINTR=513, ERESTARTNOHAND=514, ERESTART_RESTARTBLOCK=516 (constantes internas del kernel, include/linux/errno.h; NO estan en UAPI). Senales interrumpen syscalls y el kernel reinicia segun sa_flags/SA_RESTART.
-- struct stat (UAPI x86-64): 144 bytes? No: kernel struct stat (asm/stat.h) tiene st_dev(8)+st_ino(8)+st_nlink(8)+st_mode(4)+st_uid(4)+st_gid(4)+__pad0(4)+st_rdev(8)+st_size(8)+st_blksize(8)+st_blocks(8)+st_atime(8)+st_atime_nsec(8)+st_mtime(8)+st_mtime_nsec(8)+st_ctime(8)+st_ctime_nsec(8)+__unused[3](24) = 144 bytes. glibc expone su propio struct stat (tambien 144 bytes en este host, verificado: sizeof=144) pero layout con st_nlink en offset 16 vs kernel offset 16? Verificado: glibc st_nlink off=16. Coinciden mayormente pero el kernel manda bytes crudos; glibc puede reempaquetar. Trampa: usar struct stat de glibc en el kernel rompe.
+- kernel struct stat (asm/stat.h) = 144 bytes: st_dev(8)+st_ino(8)+st_nlink(8)+st_mode(4)+st_uid(4)+st_gid(4)+__pad0(4)+st_rdev(8)+st_size(8)+st_blksize(8)+st_blocks(8)+st_atime(8)+st_atime_nsec(8)+st_mtime(8)+st_mtime_nsec(8)+st_ctime(8)+st_ctime_nsec(8)+__unused[3](24) = 144 bytes. glibc expone su propio struct stat (tambien 144 bytes en este host, verificado: sizeof=144) pero layout con st_nlink en offset 16 vs kernel offset 16? Verificado: glibc st_nlink off=16. Coinciden mayormente pero el kernel manda bytes crudos; glibc puede reempaquetar. Trampa: usar struct stat de glibc en el kernel rompe.
 - statx: 256 bytes, layout verificado (stx_mask off0, ..., stx_mtime off112, stx_rdev_major off128, stx_mnt_id off144, stx_dio_* off152/156). struct statx_timestamp=16 (tv_sec s64, tv_nsec u32, __reserved s32).
 - timespec: 16 bytes (tv_sec i64 + tv_nsec i64). time_t 64-bit.
 - signal frame: struct sigcontext (x86-64) 200+ bytes con todos los registros + fpstate; ucontext_t=968 bytes, mcontext_t=256 (verificado). rt_sigframe incluye siginfo + ucontext + FP state (XSAVE). Trampa: layout exacto del frame de senal es ABI; glibc/ucontext dependen.

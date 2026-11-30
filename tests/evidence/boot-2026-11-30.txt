@@ -1,0 +1,25 @@
+# Evidencia de arranque — 2026-11-30 20:05 (Europe/Madrid)
+
+Comando (scripts/qemu-boot.sh):
+  qemu-system-x86_64 -m 2G -smp 2 -enable-kvm -cpu host -machine q35 -vga std \
+    -cdrom build/rinux.iso -boot d -no-reboot -display none -monitor none \
+    -serial file:tests/artifacts/rinux-v3-20261130-200519.log \
+    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+    -drive if=pflash,format=raw,file=/tmp/OVMF_VARS.fd
+
+Resultado: RESULTADO: PASS (marcador RINUX_BOOT_COMPLETE encontrado)
+
+Extracto de la consola serie (ANSI eliminado, recortado):
+
+[     0.000] INFO  : OSTD initialized. Preparing components.
+[     0.062] INFO  : Components initializing in Kthread stage...
+[     0.176] INFO  : Components initializing in Process stage...
+RINUX_INIT_START
+RINUX_BOOT_COMPLETE
+RINUX_INIT_PID1
+busybox v1.36.1 (Ubuntu 1:1.36.1-6ubuntu3.1) built-in shell (ash)
+RINUX_MOUNTS_DONE
+RINUX_INIT_DONE
+[     1.7xx] INFO  : [pid=13][tid=13][id=257][SYS_OPENAT]
+[     1.7xx] INFO  : [pid=13][tid=13][id=33][SYS_DUP2]
+[     1.7xx] INFO  : [pid=13][tid=13][id=1][SYS_WRITE]

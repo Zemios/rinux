@@ -1,11 +1,13 @@
 #!/bin/sh
-# /init del initramfs de Rinux (verificación de arranque).
-echo "RINUX_INIT_START"
-mount -t proc     proc     /proc 2>/dev/null
-mount -t sysfs    sysfs    /sys  2>/dev/null
-mount -t devtmpfs devtmpfs /dev  2>/dev/null
-echo "RINUX_UNAME: $(uname -a)"
-echo "RINUX_CMDLINE: $(cat /proc/cmdline 2>/dev/null)"
-echo "RINUX_PROCS: $(ls /proc | grep -c '^[0-9]')"
-echo "RINUX_BOOT_COMPLETE"
+# /init de Rinux (PID 1 en el initramfs). POSIX sh, sin sustituciones de comandos.
+echo RINUX_BOOT_COMPLETE
+echo RINUX_INIT_PID1
+uname -a
+mount -t proc     none /proc
+mount -t sysfs    none /sys
+mount -t devtmpfs none /dev
+echo RINUX_MOUNTS_DONE
+cat /proc/cmdline
+cat /proc/version
+echo RINUX_INIT_DONE
 exec /bin/sh

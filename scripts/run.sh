@@ -3,8 +3,9 @@
 # Uso: scripts/run.sh <build|boot|test|lint|clean|image>
 set -uo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
-export VDSO_LIBRARY_DIR="${VDSO_LIBRARY_DIR:-$HOME/src/linux_vdso}"
-RINUX_BASE="${RINUX_BASE:-$HOME/src/asterinas}"
+export VDSO_LIBRARY_DIR="${VDSO_LIBRARY_DIR:-$HOME/linux_vdso}"
+# OJO (H-05): la ruta de la base NO puede contener "src/"; rompe el parser de componentes.
+RINUX_BASE="${RINUX_BASE:-$HOME/asterinas}"
 RINUX_HOME="${RINUX_HOME:-$HOME/rinux}"
 ART="$RINUX_HOME/build"
 ISO="$RINUX_BASE/target/osdk/asterinas-osdk-bin.iso"
@@ -34,6 +35,7 @@ case "${1:-}" in
     ;;
   boot)
     [ -f "$ISO" ] || { build_initramfs; build_kernel; }
+    cp -f /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/OVMF_VARS.fd
     bash "$RINUX_HOME/scripts/qemu-boot.sh" --cdrom "$ISO" --marker "$MARKER" \
       --timeout "${BOOT_TIMEOUT:-180}" --memory 4G --cpus 2 --tag rinux-boot \
       --extra "-machine q35" \

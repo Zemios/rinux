@@ -3,8 +3,9 @@
 # Requisitos: WSL2 Ubuntu con sudo sin contraseña para el usuario actual.
 set -uo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
-RINUX_BASE="${RINUX_BASE:-$HOME/src/asterinas}"
-RINUX_VDSO="${RINUX_VDSO:-$HOME/src/linux_vdso}"
+# H-05: nada de "src/" en la ruta de la base.
+RINUX_BASE="${RINUX_BASE:-$HOME/asterinas}"
+RINUX_VDSO="${RINUX_VDSO:-$HOME/linux_vdso}"
 VDSO_REV=8af571775a3d3a1df3e84fc9709b9d6b160c771a
 RC=0
 

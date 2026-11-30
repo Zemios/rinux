@@ -10,8 +10,8 @@
 | Fase | 0 — investigación y selección de base técnica |
 | Base técnica | **Pendiente de ADR-0001** (no se escribe kernel propio hasta decidir) |
 | Último commit validado | `` (ver `git log`) |
-| Kernel que arranca | **ninguno todavía** — objetivo inmediato |
-| Tests ejecutados | preflight de entorno únicamente |
+| Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → marcador `RINUX_BOOT_COMPLETE` (2026-11-30 20:05) |
+| Tests ejecutados | preflight de entorno + arranque verificado en QEMU (`tests/evidence/`) |
 | Bloqueos | ninguno activo |
 
 ## Entorno verificado (2026-11-30)
@@ -34,7 +34,7 @@
 | Documentación base | implementado (parcial) | README, AGENTS, este fichero |
 | Investigación de ecosistema | en curso (subagentes) | `research/` |
 | Toolchain kernel en WSL | en curso | `make setup` |
-| Arranque verificable en QEMU | **no iniciado** | — |
+| Arranque verificable en QEMU | **probado** (no estable: init se reinicia) | `tests/evidence/boot-2026-11-30.txt` |
 
 
 ## Incidente 0001 (2026-11-30)
@@ -86,11 +86,33 @@ Lecciones:
 - Falta un paso de diagnóstico decisivo: ver por qué el kernel no emite tras el salto (GDB en
   `-s -S` o `-d int`), que es la siguiente acción si el intento 10 falla.
 
+
+## Arranque verificado (2026-11-30 20:05)
+
+**Evidencia:** `tests/evidence/boot-2026-11-30.txt` · log completo en
+`tests/artifacts/rinux-v3-20261130-200519.log` (no versionado).
+
+Cadena completa observada en consola serie: GRUB (multiboot2) → OSTD (allocator de frames, page
+tables, x2APIC, IOAPIC, TSC 4,69 GHz, ACPI, detección de QEMU) → componentes (Bootstrap/Kthread/
+Process) → PID 1 ejecuta `/init` del initramfs → `RINUX_BOOT_COMPLETE` → busybox ash interactivo.
+
+Lo que **no** está validado todavía:
+- El init se **reinicia en bucle** (PID 1 muere tras el montaje); hay que diagnosticarlo.
+- Solo 2 vCPU, sin red, sin FS persistente, sin LTP.
+- No hay test automático de no-regresión en cada commit (`make boot` existe, pero no CI aún).
+
+## Cómo reproducir
+
+```bash
+wsl -d Ubuntu -- bash -lc 'cd ~/rinux && make setup && make build && make boot'
+```
+
 ## Siguiente objetivo
 
-Arrancar una imagen real en QEMU dentro de WSL y capturar el log de arranque como evidencia
-(criterio: consola de serie con banner del kernel + prompt de usuario o test de LTP mínimo).
-Precedido obligatoriamente por ADR-0001 (elección de base).
+1. Diagnosticar el bucle de reinicio de PID 1 (candidato: montajes fallidos → shell sale → el kernel
+   respawnea init). Criterio: PID 1 estable 60 s con shell utilizable.
+2. Vendorizar la base en `kernel/base/` con el fix del parser de componentes (H-05).
+3. Añadir `make boot` al pipeline local de CI.
 
 ## Pruebas ejecutadas
 

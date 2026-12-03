@@ -1,30 +1,42 @@
 #!/bin/sh
 # /init de Rinux — PID 1 del initramfs.
 #
-# Estado verificado (2026-12-01, ver research/hallazgos-base-asterinas.md H-08):
-#   devtmpfs  -> monta y el proceso sobrevive (estable >= 60 s)
-#   procfs    -> el montaje devuelve 0, pero el proceso llamante muere al poco
-#   sysfs     -> misma pauta que procfs
-# Por eso este init NO monta /proc ni /sys todavia: primero se arregla en la base.
+# Cada operación potencialmente fallible va aislada: si el kernel mata al
+# llamante, PID 1 sobrevive y lo reporta en vez de morir en silencio.
 #
-# Regla de robustez: PID 1 nunca ejecuta una operacion potencialmente fatal
-# directamente; la aisla para poder seguir vivo y reportar.
+# Historia: hasta el parche 0002, montar procfs aquí provocaba un bucle de init
+# porque /proc/pid/exe devolvía el script en vez del intérprete y busybox se
+# re-ejecutaba. Ya está corregido y validado (H-12).
 
 echo RINUX_BOOT_COMPLETE
 echo RINUX_INIT_PID1
-
 uname -a
 id
 
-if [ -d /dev ]; then
-    ( mount -t devtmpfs devtmpfs /dev )
-    echo "MOUNT devtmpfs -> /dev: rc=$?"
-else
-    echo "MOUNT devtmpfs: SKIP (sin /dev)"
-fi
+try_mount() {
+    fstype="$1"; target="$2"; src="$3"
+    [ -d "$target" ] || { echo "MOUNT $fstype: SKIP (sin punto de montaje)"; return 0; }
+    ( mount -t "$fstype" "$src" "$target" )
+    rc=$?
+    case "$rc" in
+        0)   echo "MOUNT $fstype -> $target: OK" ;;
+        139) echo "MOUNT $fstype -> $target: CRASH" ;;
+        *)   echo "MOUNT $fstype -> $target: FAIL rc=$rc" ;;
+    esac
+    return 0
+}
+
+try_mount proc     /proc proc
+try_mount sysfs    /sys  sysfs
+try_mount devtmpfs /dev  devtmpfs
 
 echo RINUX_MOUNTS_DONE
-echo -n "DEVNODES: "; ls /dev 2>/dev/null | wc -l
+
+echo -n "PROC_VERSION: "; cat /proc/version 2>/dev/null || echo "(no disponible)"
+echo -n "PROC_CMDLINE: "; cat /proc/cmdline 2>/dev/null || echo "(no disponible)"
+echo -n "PROC_SELF_EXE: "; readlink /proc/self/exe 2>/dev/null || echo "(no disponible)"
+echo -n "DEV_NODES: "; ls /dev 2>/dev/null | wc -l
+echo -n "SYS_ENTRIES: "; ls /sys 2>/dev/null | wc -l
 echo RINUX_INIT_READY
 
 i=0

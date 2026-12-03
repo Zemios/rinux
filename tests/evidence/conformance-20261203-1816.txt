@@ -1,0 +1,42 @@
+# Conformidad diferencial (host Linux vs Rinux en QEMU)
+# fecha: 2026-12-03T18:16:19+01:00
+# kernel: 6fd015a fix: /proc/pid/exe devuelve el interprete, no el script (cierra H-08)
+
+== LINUX (host) ==
+CONFORMANCE_START
+TEST file_rw PASS
+TEST stat_size PASS
+TEST mkdir_rmdir PASS
+TEST rename PASS
+TEST unlink PASS
+TEST getpid PASS
+TEST fork_wait_exit PASS
+TEST pipe_fork PASS
+TEST dup2 PASS
+TEST chdir_getcwd PASS
+TEST mmap_anon PASS
+TEST nanosleep PASS
+TEST signal_usr1 PASS
+TEST gettimeofday PASS
+TEST proc_self_exe PASS
+RESULT pass=15 fail=0 skip=0
+CONFORMANCE_END
+
+== RINUX (QEMU) ==
+TEST file_rw PASS
+TEST stat_size PASS
+TEST mkdir_rmdir PASS
+TEST rename PASS
+TEST unlink PASS
+TEST getpid PASS
+TEST fork_wait_exit PASS
+TEST pipe_fork PASS
+TEST dup2 PASS
+TEST chdir_getcwd PASS
+TEST mmap_anon PASS
+TEST nanosleep PASS
+TEST signal_usr1 PASS
+TEST gettimeofday PASS
+TEST proc_self_exe PASS
+RESULT pass=15 fail=0 skip=0
+GUEST_EXIT=0

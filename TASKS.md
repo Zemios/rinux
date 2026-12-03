@@ -30,7 +30,7 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 
 - [ ] `[BOOT]` Diagnosticar el bucle de PID 1: el kernel respawnea init tras morir.
       Criterio: PID 1 vivo 60 s y shell utilizable.
-- [ ] `[BOOT]` Montajes `/proc`, `/sys`, `/dev` funcionando (hoy no se validan).
+- [x] `[BOOT]` Montajes `/proc`, `/sys`, `/dev` funcionando y validados (12/12 latidos).
 - [ ] `[BASE]` Vendorizar Asterinas por commit en `kernel/base/` + `patches/0001-component-path.patch`.
 - [ ] `[CI]` Script `scripts/ci.sh`: setup + build + boot, ejecutable en un comando.
 
@@ -43,5 +43,5 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
       Siguiente paso: GDB con símbolos sobre el proceso que muere; breakpoints en el camino de
       expiración de `ManagedTimeout` y en la liberación de dentries de procfs por PID.
       Criterio de cierre: `make repro-procfs` imprime PASS.
-- [ ] `rseq` (334) sin implementar: glibc moderno lo llama al arrancar.
+- [x] `rseq` (334): decisión tomada — ENOSYS consciente (ver COMPATIBILITY.md); implementarlo requiere hooks de scheduler.
 - [ ] Auditoría de syscalls con la lista Pareto de `research/linux-abi.md` (47 cubren programas reales).

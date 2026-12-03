@@ -38,3 +38,28 @@
 2. Registrar syscalls fallidas (`WARN: Unimplemented syscall`).
 3. Comparar comportamiento con Linux (misma versión de binario) en `tests/diff/`.
 4. Actualizar esta tabla solo con el resultado de (1)-(3).
+
+## Conformidad diferencial medida (2026-12-03)
+
+Mismo binario estático ejecutado en Linux (host) y en Rinux (QEMU), comparando resultado por
+prueba. Script: `make conformance`. Informe: `tests/evidence/conformance-20261203-1816.txt`.
+
+| Prueba | Linux | Rinux |
+|---|---|---|
+| file_rw, stat_size, mkdir_rmdir, rename, unlink | PASS | PASS |
+| getpid, fork_wait_exit, pipe_fork, dup2 | PASS | PASS |
+| chdir_getcwd, mmap_anon, nanosleep, signal_usr1, gettimeofday | PASS | PASS |
+| proc_self_exe (tras el parche 0002) | PASS | PASS |
+
+**Resultado: 15/15 PASS, 0 divergencias, 0 fallos.**
+
+Alcance honesto: binario estático, sin enlazado dinámico, sin hilos POSIX reales, sin red.
+Es un subconjunto de L0/L1, no LTP.
+
+## Limitación consciente: `rseq` (syscall 334)
+
+El dispatcher devuelve `ENOSYS`, que es exactamente lo que hace Linux cuando no soporta rseq y lo
+que glibc espera: desactiva rseq y sigue. **No se implementa a medias** porque una implementación
+parcial (registrar la estructura sin abortar en preempción) haría que glibc usara secciones
+críticas sin protección y corrompiera memoria de forma sutil. Requiere hooks del planificador
+(actualizar `cpu_id` y abortar al migrar); es una tarea propia, no un stub.

@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 .DEFAULT_GOAL := help
-.PHONY: help setup doctor base build boot stability test lint audit image clean state ci repro-procfs
+.PHONY: help setup doctor base build boot stability test lint audit image clean state ci repro-procfs conformance
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -31,7 +31,9 @@ clean: ## Limpia artefactos de build
 	@bash scripts/run.sh clean
 ci: ## Verificación completa: build + arranque + estabilidad
 	@bash scripts/ci.sh
-repro-procfs: ## Reproduce H-08 (procfs + sleep). Hoy FALLA: es el bug documentado
-	@bash scripts/repro.sh procfs-sleep || true
+repro-procfs: ## Reproduce H-08 (procfs + sleep). Debe imprimir PASS
+	@bash scripts/repro.sh procfs-sleep
+conformance: ## Conformidad diferencial Linux vs Rinux (mismo binario)
+	@bash scripts/conformance.sh
 state: ## Resumen del estado verificable
 	@bash scripts/state.sh

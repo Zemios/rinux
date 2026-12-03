@@ -154,6 +154,15 @@ Causa raíz H-12 (`/proc/pid/exe` devolvía el script) **corregida** en
 | `tests/kernel/procfs-sleep` | 142 reinicios | **PASS**, 1 init |
 | `make ci` | — | **PASS** (doctor, build, boot, stability 12/12) |
 
+## Cierre de la lista de trabajo (2026-12-03)
+
+| Tarea | Estado | Evidencia |
+|---|---|---|
+| Init monta /proc, /sys y /dev | **hecho** | `test/artifacts/mounts.log`: 3 montajes OK, /proc/version legible, 12/12 latidos |
+| rseq (334) | **decisión documentada**: ENOSYS consciente | COMPATIBILITY.md (implementarlo a medias sería inseguro) |
+| Conformidad medida | **hecho**: 15/15, 0 divergencias | `tests/evidence/conformance-20261203-1816.txt`, `make conformance` |
+| Propuesta upstream | **preparada, no enviada** | `documentation/upstream/` (2 PRs con repro y parche) |
+
 ## Siguiente objetivo
 
 1. Causa raíz de H-08 (`procfs` mata al llamante) — es el bloqueo real para LTP y herramientas.

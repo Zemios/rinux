@@ -207,19 +207,19 @@ Architecture is decided in dated, immutable records — not in chat threads:
 
 ## Known issues
 
-- **PID 1 restarts in a loop.** The kernel respawns init after it exits; `/proc`, `/sys` and
-  `/dev` mounts are not validated yet. This is the immediate next task.
-- **`rseq` (syscall 334) is unimplemented** in the base — glibc-based binaries log a warning.
-- **Base path must not contain `src/`.** The base kernel's component parser splits paths on the
-  first `src/` occurrence; a checkout in `~/src/asterinas` makes every component lookup fail with
-  `NotIncludeAllComponent("/home/<user>")`. Fixed by cloning elsewhere; the two-line fix is
-  documented and queued as our first patch.
+- **rseq (syscall 334) is unimplemented** in the base — glibc-based binaries log a warning.
+- **/proc and /sys are not mounted yet** by the init; /dev (devtmpfs) is.
 - **Hardware support is virtual-only today.** Do not expect Rinux on your laptop.
 
-A full incident log, including a data-loss incident in the development environment and its
-corrective actions, lives in [`documentation/incidents/`](documentation/incidents/).
+### Fixed by our patch set
 
----
+Two real bugs in the base kernel were found and fixed here, each with a reproduction that fails
+without the patch:
+
+| Bug | Symptom | Patch |
+|---|---|---|
+| /proc/pid/exe reported the script, not the interpreter | BusyBox re-executed /init in a loop; any program re-execing itself via /proc/self/exe broke | patches/0002-proc-exe-interpreter.patch |
+| Component path parsing split on the first src/ | Every component lookup failed with NotIncludeAllComponent when the checkout path contained src/ | patches/0001-component-path.patch |
 
 ## License
 

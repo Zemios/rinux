@@ -12,7 +12,7 @@
 | Último commit validado | `` (ver `git log`) |
 | Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → `RINUX_BOOT_COMPLETE` + init estable 60 s |
 | Tests ejecutados | `make ci` (doctor/build/boot/stability) + repro de H-08 + matriz de montajes |
-| Bloqueos | H-08 (síntoma) → causa raíz H-12 identificada; pendiente de arreglo |
+| Bloqueos | ninguno activo (H-08 cerrado) |
 
 ## Entorno verificado (2026-11-30)
 
@@ -141,6 +141,18 @@ Evidencia: traza instrumentada (`execve path=/proc/self/exe` por generación) y
 
 Arreglo localizado, **no aplicado aún**: usar `ProgramToLoad::elf_path()` en `process/execve.rs`
 y fijar la ruta del `ProcessVm` del init tras resolver el shebang (ver H-12).
+
+## H-08 cerrado (2026-12-03)
+
+Causa raíz H-12 (`/proc/pid/exe` devolvía el script) **corregida** en
+`patches/0002-proc-exe-interpreter.patch` y validada:
+
+| Comprobación | Antes | Después |
+|---|---|---|
+| `readlink /proc/self/exe` | `/init` | `/bin/busybox` |
+| `tests/kernel/proc-self-exe` | EXE_BUG_PRESENTE | **EXE_OK** |
+| `tests/kernel/procfs-sleep` | 142 reinicios | **PASS**, 1 init |
+| `make ci` | — | **PASS** (doctor, build, boot, stability 12/12) |
 
 ## Siguiente objetivo
 

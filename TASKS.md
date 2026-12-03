@@ -36,7 +36,9 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 
 ## P0 de kernel (bloqueantes reales)
 
-- [ ] **H-08**: causa raíz de "procfs montado + proceso durmiendo → muere".
+- [x] **H-08 / H-12**: `/proc/pid/exe` devolvía el script en vez del intérprete → bucle de init.
+      Corregido en `patches/0002`, validado con `make repro-procfs` (PASS) y repro propio.
+- [ ] **H-08 residual**: causa raíz de "procfs montado + proceso durmiendo → muere".
       Repro permanente: `make repro-procfs` (`tests/kernel/procfs-sleep/`).
       Siguiente paso: GDB con símbolos sobre el proceso que muere; breakpoints en el camino de
       expiración de `ManagedTimeout` y en la liberación de dentries de procfs por PID.

@@ -132,7 +132,13 @@ PID 1. Resultado verificado: **12/12 latidos en 60 s y cero reinicios** (`RINUX_
 
 ## H-12 — CAUSA RAÍZ de H-08: /proc/pid/exe devuelve el script, no el intérprete
 
-**Estado: cause root identificada y reproducida. No corregida todavía (ver plan de arreglo).**
+**Estado: identificada, corregida en `patches/0002-proc-exe-interpreter.patch` y validada.**
+
+| Comprobación | Antes | Después |
+|---|---|---|
+| `readlink /proc/self/exe` (init) | `/init` | `/bin/busybox` |
+| Repro `tests/kernel/proc-self-exe` | `EXE_BUG_PRESENTE` | `EXE_OK` |
+| Repro `tests/kernel/procfs-sleep` | 142 reinicios de init | `SURVIVED`, 0 reinicios |
 
 ### Síntoma mínimo
 

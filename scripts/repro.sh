@@ -8,7 +8,7 @@ RINUX_HOME="${RINUX_HOME:-$HOME/rinux}"
 RINUX_BASE="${RINUX_BASE:-$HOME/asterinas}"
 CASE_DIR="$RINUX_HOME/tests/kernel/$CASE"
 OUT="$RINUX_HOME/tests/artifacts/repro-$CASE.log"
-MARKER="SURVIVED"
+MARKER="REPRO_SURVIVED"
 
 [ -f "$CASE_DIR/init" ] || { echo "FALLO: no existe el caso $CASE" >&2; exit 2; }
 [ -f "$RINUX_HOME/build/kernel.elf" ] || { echo "FALLO: ejecuta 'make build' primero" >&2; exit 2; }
@@ -42,7 +42,7 @@ done
 kill $QP 2>/dev/null; wait $QP 2>/dev/null
 
 CLEAN=$(sed 's/\x1b\[[0-9;]*[a-zA-Z]//g' "$OUT")
-RUNS=$(echo "$CLEAN" | grep -c "START")
+RUNS=$(echo "$CLEAN" | grep -c "REPRO_START")
 echo "caso:      $CASE"
 echo "inits:     $RUNS (1 = sano)"
 echo "marcador:  $(echo "$CLEAN" | grep -c "$MARKER")"

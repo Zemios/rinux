@@ -28,8 +28,8 @@
 | Hueco | Impacto | Nota |
 |---|---|---|
 | `rseq` (334) | glibc moderno lo usa al arrancar | warning, no fatal |
-| **`/proc/self/exe` apunta al script, no al intérprete** | rompe busybox y cualquier binario que se re-ejecute (H-12) | bug de la base, causa raíz de H-08 |
-| Montaje de `/proc` y `/sys` | **bloqueante**: el montaje devuelve 0 pero el proceso muere (H-08). `/dev` (devtmpfs) sí funciona | bug de la base, tarea P0 |
+| ~~`/proc/self/exe` apuntaba al script~~ | rompía busybox y cualquier binario que se re-ejecute | **corregido** por `patches/0002` (validado: `exe=/bin/busybox`, `EXE_OK`) |
+| Montaje de `/proc` y `/sys` | el init aún no los monta; `/dev` (devtmpfs) sí | pendiente de validar tras el arreglo de H-12 |
 | Enlazado dinámico | bloquea casi todo el software real | prioridad L1 |
 
 ## Metodología (obligatoria)

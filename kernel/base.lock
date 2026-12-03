@@ -21,4 +21,5 @@ path = "~/linux_vdso"
 # (3) venir con evidencia de que arregla algo medible.
 files = [
     "patches/0001-component-path.patch",
+    "patches/0002-proc-exe-interpreter.patch",
 ]

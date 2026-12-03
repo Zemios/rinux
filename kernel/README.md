@@ -33,3 +33,4 @@ A patch is accepted only if it:
 | Patch | Purpose | Status |
 |---|---|---|
 | `0001-component-path.patch` | Fixes component path parsing when the checkout path itself contains `src/` | validated (A/B boot test) |
+| `0002-proc-exe-interpreter.patch` | `/proc/pid/exe` must report the ELF actually loaded (the interpreter for shebang scripts), not the script path | validated (BusyBox applet dispatch; `make repro-procfs` passes) |

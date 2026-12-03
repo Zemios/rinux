@@ -1,12 +1,10 @@
 #!/bin/sh
-# Reproductor mínimo de H-08: montar procfs y dormir mata al llamante.
-# En Linux este script imprime SURVIVED. En la base actual, el proceso muere
-# durante el sleep y el kernel relanza init (se ve como START repetido).
-#
-# Criterio: si aparece SURVIVED, el bug no está presente.
+# Reproductor mínimo de H-08: montar procfs y dormir.
+# Antes del parche 0002: el proceso moría y /init se re-ejecutaba en bucle.
+# Después: imprime REPRO_SURVIVED una sola vez.
 
-echo START
+echo REPRO_START
 mount -t proc proc /proc
-echo MOUNT_RC=$?
+echo REPRO_MOUNT_RC=$?
 sleep 3
-echo SURVIVED
+echo REPRO_SURVIVED

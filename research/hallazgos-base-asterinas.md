@@ -129,3 +129,66 @@ PID 1. Resultado verificado: **12/12 latidos en 60 s y cero reinicios** (`RINUX_
   proceso alcanza a imprimir una línea más.
 - Revertir 4fc1c01 ("Simplify code in sleep-related syscalls") no lo arregla (85 reinicios).
   Descartado como causa.
+
+## H-12 — CAUSA RAÍZ de H-08: /proc/pid/exe devuelve el script, no el intérprete
+
+**Estado: cause root identificada y reproducida. No corregida todavía (ver plan de arreglo).**
+
+### Síntoma mínimo
+
+Con procfs montado:
+
+    $ readlink /proc/self/exe
+    /init          <- el proceso es /bin/sh ejecutando el script /init
+
+En Linux la respuesta correcta es el **intérprete** (/bin/sh), no el script. Verificado en
+tests/kernel/proc-self-exe.
+
+### Mecanismo completo (por qué el init entra en bucle)
+
+1. BusyBox despacha sus applets ejecutando su propio binario vía `execve("/proc/self/exe")`.
+2. Con procfs montado, esa ruta resuelve al script `/init` en vez de a `/bin/sh`.
+3. El kernel ve un shebang y lanza `/bin/sh /init` → el script de init vuelve a empezar.
+4. Esa nueva generación vuelve a montar procfs y a lanzar applets → bucle, con PIDs crecientes.
+5. Sin procfs montado, `/proc/self/exe` no existe: busybox usa su ruta normal y todo funciona.
+   Eso explica por qué el fallo parecía depender de `sleep` y del temporizador: era la primera
+   applet externa que se ejecutaba tras el montaje.
+
+### Evidencia
+
+- Traza del kernel instrumentada (`execve` con ruta):
+  `RINUX_TRACE execve path=/proc/self/exe` repetido una vez por generación, seguido de
+  `SYS_MOUNT` y de `exit_internal group=true code=0`.
+- `readlink /proc/self/exe` → `/init` (antes del montaje: rc=1, no existe; después: `/init`).
+- `ls -l /proc/self/exe` → `/proc/self/exe -> /init`.
+
+### Localización en el código
+
+| Pieza | Fichero | Qué hace |
+|---|---|---|
+| Enlace `exe` | `kernel/core/src/fs/fs_impls/procfs/pid/task/exe.rs:40` | usa `vmar.process_vm().executable_path()` |
+| Origen del dato (exec normal) | `kernel/core/src/process/execve.rs:62` | `let executable_path = executable.path().clone();` ← la ruta del script |
+| Origen del dato (init) | `kernel/core/src/process/process/init_proc.rs:66` | `ProcessVm::new(executable_path.clone())` antes de resolver el shebang |
+| Dato correcto disponible | `program_loader/mod.rs:196` | `ProgramToLoad::elf_path()` devuelve el ELF realmente cargado (el intérprete) |
+
+### Arreglo propuesto
+
+- **exec normal:** en `process/execve.rs`, construir el `ProcessVm` con
+  `program_to_load.elf_path().clone()` en lugar de `executable.path()`. Una línea.
+- **init:** el `ProcessVm` se crea antes de resolver el shebang en `create_init_process`; hay que
+  fijar la ruta tras `ProgramToLoad::from_executable` (añadir un setter en `ProcessVm`, o mover la
+  creación del `ProcessVm` después de resolver el programa).
+- **Alternativa autocontenida:** resolver el shebang al leer el enlace en `exe.rs` (abre la ruta y
+  devuelve el intérprete). Arregla ambos casos sin tocar `ProcessVm`, a costa de trabajo en cada
+  `readlink`.
+
+### Por qué esto cierra H-08
+
+H-08 (`procfs + sleep mata al proceso`) era el síntoma visible de este bug: el "proceso que moría"
+era cada nueva generación de init re-ejecutada por `/proc/self/exe`. Con la resolución correcta,
+busybox ejecuta el applet `sleep` real y el bucle desaparece.
+
+### Impacto en compatibilidad
+
+Cualquier programa que use `/proc/self/exe` para re-ejecutarse (busybox, shells, `appimage`,
+`nix`, runtimes de lenguajes) se rompe igual. Es un fallo de compatibilidad POSIX de primer nivel.

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Repro mínimo de H-12: /proc/self/exe debe apuntar al intérprete (/bin/sh),
+# no al script (/init). En Linux: /bin/sh (o busybox). En la base: /init.
+#
+# Criterio: EXE_OK solo si la ruta NO es /init.
+
+echo BEFORE
+readlink /proc/self/exe
+echo "rc_before=$?"
+
+mount -t proc proc /proc
+echo "mount_rc=$?"
+
+EXE=$(readlink /proc/self/exe)
+echo "exe=$EXE"
+
+case "$EXE" in
+  */init) echo EXE_BUG_PRESENTE ;;
+  "")     echo EXE_NO_RESUELVE ;;
+  *)      echo EXE_OK ;;
+esac

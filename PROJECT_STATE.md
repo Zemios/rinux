@@ -12,7 +12,7 @@
 | Último commit validado | `` (ver `git log`) |
 | Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → `RINUX_BOOT_COMPLETE` + init estable 60 s |
 | Tests ejecutados | `make ci` (doctor/build/boot/stability) + repro de H-08 + matriz de montajes |
-| Bloqueos | ninguno activo |
+| Bloqueos | H-08 (síntoma) → causa raíz H-12 identificada; pendiente de arreglo |
 
 ## Entorno verificado (2026-11-30)
 
@@ -128,6 +128,19 @@ wsl -d Ubuntu -- bash -lc 'cd ~/rinux && make setup && make build && make boot'
 `make ci` ejecuta doctor → build → boot (marcador) → estabilidad 60 s y falla si cualquier paso
 falla. `make repro-procfs` reproduce H-08 de forma determinista y hoy **falla a propósito**: es el
 bug documentado, no una regresión nuestra.
+
+## Causa raíz de H-08 encontrada (2026-12-03)
+
+**H-12: `/proc/pid/exe` devuelve la ruta del script, no la del intérprete.** Consecuencia: busybox
+despacha sus applets con `execve("/proc/self/exe")`, que re-ejecuta `/init` → bucle de
+generaciones → el "init que se reinicia" y el "sleep que mata al proceso" eran el mismo síntoma.
+
+Evidencia: traza instrumentada (`execve path=/proc/self/exe` por generación) y
+`readlink /proc/self/exe` → `/init` en lugar de `/bin/sh`. Repro propio:
+`tests/kernel/proc-self-exe/`.
+
+Arreglo localizado, **no aplicado aún**: usar `ProgramToLoad::elf_path()` en `process/execve.rs`
+y fijar la ruta del `ProcessVm` del init tras resolver el shebang (ver H-12).
 
 ## Siguiente objetivo
 

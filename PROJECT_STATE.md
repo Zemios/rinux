@@ -8,9 +8,9 @@
 | Campo | Valor |
 |---|---|
 | Fase | 0 — investigación y selección de base técnica |
-| Base técnica | **Pendiente de ADR-0001** (no se escribe kernel propio hasta decidir) |
+| Base técnica | Asterinas `8c3943b` (MPL-2.0), fijada en `kernel/base.lock` + `patches/` |
 | Último commit validado | `` (ver `git log`) |
-| Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → marcador `RINUX_BOOT_COMPLETE` (2026-11-30 20:05) |
+| Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → `RINUX_BOOT_COMPLETE` + init estable 60 s |
 | Tests ejecutados | arranque verificado 3/3, init estable 60 s, matriz de montajes |
 | Bloqueos | ninguno activo |
 
@@ -112,6 +112,16 @@ reconstruye initramfs + ISO y arranca en QEMU hasta el marcador.
 ```bash
 wsl -d Ubuntu -- bash -lc 'cd ~/rinux && make setup && make build && make boot'
 ```
+
+## Vendorización y licencia (2026-12-01)
+
+- `kernel/base.lock` fija URL + commit + vDSO + lista de parches. `scripts/base.sh` hace
+  fetch/apply/revert/status; `make setup` lo ejecuta y `make base` muestra el estado real.
+- **`patches/0001-component-path.patch` validado A/B** (ver H-10): arregla el parser de componentes
+  cuando la ruta contiene `src/`. Con el parche, la ruta del checkout deja de importar.
+- **ADR-0002** propone **MPL-2.0** para el código propio (coherente con la base, copyleft por
+  fichero, permite producto) y fija la política: de Linux solo UAPI, nunca implementación.
+  `LICENSE` añadido. **Pendiente de ratificación del propietario.**
 
 ## Siguiente objetivo
 

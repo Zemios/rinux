@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 .DEFAULT_GOAL := help
-.PHONY: help setup doctor base build boot test lint audit image clean state
+.PHONY: help setup doctor base build boot stability test lint audit image clean state
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -16,6 +16,8 @@ build: ## Compila initramfs + kernel + ISO
 	@bash scripts/run.sh build
 boot: ## Arranca en QEMU y exige el marcador correcto
 	@bash scripts/run.sh boot
+stability: ## Exige PID 1 estable 60 s sin reinicios
+	@bash scripts/stability.sh
 test: ## Batería de tests
 	@bash scripts/run.sh test
 lint: ## fmt + clippy + unsafe documentado

@@ -92,3 +92,14 @@ en realidad el kernel está en idle). Con `earlycon` se ve todo desde el allocat
 Patrón adoptado en `boot/initramfs/init`: cada montaje se ejecuta en un subproceso y se comprueba
 el código de salida (incluido 139 = muerte por señal), de modo que un fallo del kernel no derribe a
 PID 1. Resultado verificado: **12/12 latidos en 60 s y cero reinicios** (`RINUX_STABLE_60S`).
+
+## H-10 — El parche 0001 elimina el bug H-05 (validado A/B)
+
+- **A (antes):** base en `/home/atton/src/asterinas` sin parche → pánico
+  `NotIncludeAllComponent("/home/atton")`, sin arranque.
+- **B (después):** mismo árbol, mismo commit, con `patches/0001-component-path.patch` aplicado →
+  compila, arranca y alcanza el marcador: `RINUX_BOOT_COMPLETE`, 12/12 latidos,
+  0 ocurrencias de `NotIncludeAllComponent`.
+- **Prueba complementaria:** `cargo test -p component` en la base parcheada → 1 doctest, 0 fallos.
+- **Conclusión:** el parche sustituye el workaround (clonar fuera de `src/`) por una corrección
+  real. Las rutas de los desarrolladores dejan de importar.

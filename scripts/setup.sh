@@ -33,14 +33,16 @@ rustup toolchain install nightly --profile minimal --component rust-src,llvm-too
   || fail "nightly"
 rustup component add rustfmt clippy --toolchain nightly || fail "componentes nightly"
 
-step "repos auxiliares"
-mkdir -p "$(dirname "$RINUX_BASE")"
-[ -d "$RINUX_BASE/.git" ] || git clone -q --depth 1 https://github.com/asterinas/asterinas "$RINUX_BASE" || fail "clonar asterinas"
-[ -d "$RINUX_VDSO/.git" ] || { git clone -q https://github.com/asterinas/linux_vdso "$RINUX_VDSO" && \
-  git -C "$RINUX_VDSO" checkout -q "$VDSO_REV"; } || fail "clonar vdso"
+step "base fijada (kernel/base.lock) + parches"
+bash "$(dirname "$0")/base.sh" fetch || fail "fetch de la base"
+bash "$(dirname "$0")/base.sh" apply || fail "aplicar parches"
 
 step "cargo-osdk"
-[ -x "$HOME/.cargo/bin/cargo-osdk" ] || ( cd "$RINUX_BASE" && make install_osdk ) || fail "cargo-osdk"
+if [ ! -x "$HOME/.cargo/bin/cargo-osdk" ]; then
+  ( cd "$RINUX_BASE" && make install_osdk ) || fail "cargo-osdk"
+else
+  echo "  ya instalado: $("$HOME/.cargo/bin/cargo-osdk" --version 2>/dev/null || echo "?")"
+fi
 
 step "verificacion"
 bash "$(dirname "$0")/doctor.sh" || RC=1

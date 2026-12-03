@@ -1,14 +1,35 @@
 # kernel/
 
-Code that belongs to Rinux's side of the kernel.
+Rinux's side of the kernel: the pinned base, our patches, and (later) modules of our own.
 
-**Empty by design.** The kernel itself is not forked here yet: phase 2 vendors the base kernel
-(Asterinas, MPL-2.0) by commit under `kernel/base/` and keeps our modifications as patches in
-`patches/`. Nothing is copied in until the patch workflow is proven, because a fork you cannot
-rebase is a fork you cannot maintain.
+## The base is a dependency, not a fork
 
-Rules that will apply to everything in this directory:
+The kernel is consumed as a **pinned commit** declared in [`base.lock`](base.lock) plus a small,
+ordered patch set in [`../patches/`](../patches/). It is never followed on `main`, and it is never
+copied into this repository: a fork you cannot rebase is a fork you cannot maintain.
 
-- Safe Rust only. If a change needs `unsafe`, it belongs in the base layer and must be justified.
-- Every file states which upstream interface it implements, with a link to the source of truth.
-- No patch without a test that fails before it and passes after it.
+```bash
+scripts/base.sh fetch     # clone the base at the locked commit (and the vDSO it needs)
+scripts/base.sh apply     # apply patches/*.patch in order
+scripts/base.sh status    # pinned commit, real commit, dirty files, patch state
+scripts/base.sh revert    # go back to a pristine base
+```
+
+`make setup` runs `fetch` and `apply` automatically, so a fresh clone builds without manual steps.
+
+## Patch rules
+
+A patch is accepted only if it:
+
+1. **Fixes something measurable.** No speculative refactors.
+2. **Applies cleanly** to the locked commit (`git apply --check`).
+3. **Compiles and boots**; the boot marker still passes.
+4. **Carries a test or a reproduction** in its description, so a future rebase can tell whether the
+   bug is fixed upstream.
+5. **Is reported upstream** when it is a genuine base bug, not a Rinux preference.
+
+## Current patch set
+
+| Patch | Purpose | Status |
+|---|---|---|
+| `0001-component-path.patch` | Fixes component path parsing when the checkout path itself contains `src/` | validated (A/B boot test) |

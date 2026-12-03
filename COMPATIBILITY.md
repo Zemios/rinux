@@ -20,13 +20,15 @@
   SET_ROBUST_LIST, PRLIMIT64, GETRANDOM, READLINKAT, PRCTL, GETUID, CLONE, EXECVE, WAIT4,
   RT_SIGACTION, RT_SIGPROCMASK, UNAME, MOUNT`.
 - Syscall **no implementada** observada: **334 (`rseq`)** → `WARN: Unimplemented syscall number: 334`.
+- `mount -t devtmpfs` funciona (`rc=0`); `mount -t proc` y `mount -t sysfs` devuelven 0 pero el
+  proceso llamante muere después (H-08 de `research/hallazgos-base-asterinas.md`).
 
 ## Huecos conocidos
 
 | Hueco | Impacto | Nota |
 |---|---|---|
 | `rseq` (334) | glibc moderno lo usa al arrancar | warning, no fatal |
-| Montaje de `/proc`, `/sys`, `/dev` | sin ellos no hay herramientas estándar | en investigación (PID 1 se reinicia) |
+| Montaje de `/proc` y `/sys` | **bloqueante**: el montaje devuelve 0 pero el proceso muere (H-08). `/dev` (devtmpfs) sí funciona | bug de la base, tarea P0 |
 | Enlazado dinámico | bloquea casi todo el software real | prioridad L1 |
 
 ## Metodología (obligatoria)

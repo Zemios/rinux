@@ -1,0 +1,24 @@
+# Base kernel pin. Formato TOML mínimo, sin dependencias.
+# Cambiar el commit es una decisión arquitectónica: requiere ADR y re-ejecutar
+# la suite de conformidad (ver ROADMAP.md, fase 3).
+
+[base]
+name = "asterinas"
+url = "https://github.com/asterinas/asterinas"
+commit = "8c3943b217c97c05123b1af301f660cfa380e557"
+commit_date = "2026-11-26"
+license = "MPL-2.0"
+# Ruta por defecto del checkout local. Se puede sobreescribir con RINUX_BASE.
+path = "~/asterinas"
+
+[vdso]
+url = "https://github.com/asterinas/linux_vdso"
+commit = "8af571775a3d3a1df3e84fc9709b9d6b160c771a"
+path = "~/linux_vdso"
+
+[patches]
+# Se aplican en orden. Cada parche debe: (1) compilar, (2) tener justificación,
+# (3) venir con evidencia de que arregla algo medible.
+files = [
+    "patches/0001-component-path.patch",
+]

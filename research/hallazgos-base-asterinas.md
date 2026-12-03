@@ -64,3 +64,31 @@ real del proyecto.
 
 Sin `earlycon` en la línea de comandos no hay salida por serie hasta muy tarde (parece un cuelgue;
 en realidad el kernel está en idle). Con `earlycon` se ve todo desde el allocator.
+
+## H-08 — Montar `procfs` (y `sysfs`) mata al proceso llamante
+
+- **Síntoma:** `mount -t proc proc /proc` devuelve **0**, y el proceso (incluido PID 1) muere poco
+  después. El kernel respawnea init, produciendo un bucle de arranque que parece "el init se
+  reinicia solo".
+- **Evidencia (matriz de 3 arranques, `tests/artifacts/mount-matrix`):**
+
+  | Caso | Resultado |
+  |---|---|
+  | solo `devtmpfs` | **estable**: 5/5 latidos, 1 solo init |
+  | solo `procfs` | rc=0, luego el proceso muere y el kernel respawnea init (119 reinicios en 40 s) |
+  | `devtmpfs` + `procfs` | ambos rc=0, muerte tras el primer latido (172 reinicios en 40 s) |
+
+- **Aislamiento:** la muerte no ocurre en el montaje sino justo después (el proceso alcanza a
+  imprimir el rc y el primer latido). No es el `fork` del subshell: se reproduce igual sin él.
+- **Estado:** sin causa raíz localizada todavía. Requiere depuración en el kernel (punto de
+  entrada: `kernel/core/src/fs/fs_impls/procfs` y el camino de montaje `sys_mount`).
+- **Impacto en Rinux:** el init funciona y es estable sin `/proc`, pero sin `/proc` no hay
+  herramientas estándar (`ps`, `top`, lecturas de `/proc/self`), ni LTP completo.
+- **Decisión:** el init no monta `procfs`/ `sysfs` hasta que esto esté resuelto; se registra como
+  tarea de kernel (TASKS P0) y no se disimula con un `sleep` que oculte el fallo.
+
+## H-09 — El init debe aislar operaciones potencialmente fatales
+
+Patrón adoptado en `boot/initramfs/init`: cada montaje se ejecuta en un subproceso y se comprueba
+el código de salida (incluido 139 = muerte por señal), de modo que un fallo del kernel no derribe a
+PID 1. Resultado verificado: **12/12 latidos en 60 s y cero reinicios** (`RINUX_STABLE_60S`).

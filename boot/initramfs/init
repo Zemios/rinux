@@ -1,13 +1,36 @@
 #!/bin/sh
-# /init de Rinux (PID 1 en el initramfs). POSIX sh, sin sustituciones de comandos.
+# /init de Rinux — PID 1 del initramfs.
+#
+# Estado verificado (2026-12-01, ver research/hallazgos-base-asterinas.md H-08):
+#   devtmpfs  -> monta y el proceso sobrevive (estable >= 60 s)
+#   procfs    -> el montaje devuelve 0, pero el proceso llamante muere al poco
+#   sysfs     -> misma pauta que procfs
+# Por eso este init NO monta /proc ni /sys todavia: primero se arregla en la base.
+#
+# Regla de robustez: PID 1 nunca ejecuta una operacion potencialmente fatal
+# directamente; la aisla para poder seguir vivo y reportar.
+
 echo RINUX_BOOT_COMPLETE
 echo RINUX_INIT_PID1
+
 uname -a
-mount -t proc     none /proc
-mount -t sysfs    none /sys
-mount -t devtmpfs none /dev
+id
+
+if [ -d /dev ]; then
+    ( mount -t devtmpfs devtmpfs /dev )
+    echo "MOUNT devtmpfs -> /dev: rc=$?"
+else
+    echo "MOUNT devtmpfs: SKIP (sin /dev)"
+fi
+
 echo RINUX_MOUNTS_DONE
-cat /proc/cmdline
-cat /proc/version
-echo RINUX_INIT_DONE
-exec /bin/sh
+echo -n "DEVNODES: "; ls /dev 2>/dev/null | wc -l
+echo RINUX_INIT_READY
+
+i=0
+while [ $i -lt 12 ]; do
+    i=$((i + 1))
+    echo "RINUX_ALIVE $i"
+    sleep 5
+done
+echo RINUX_STABLE_60S

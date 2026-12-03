@@ -223,12 +223,17 @@ corrective actions, lives in [`documentation/incidents/`](documentation/incident
 
 ## License
 
-The kernel base is distributed under the **Mozilla Public License 2.0** (file-level copyleft), and
-any vendored copy keeps its license and copyright notices.
+**Rinux is licensed under the Mozilla Public License 2.0** (see [`LICENSE`](LICENSE)). The kernel
+base it builds on is MPL-2.0 as well, so the model is consistent: file-level copyleft. Improve the
+kernel and your changes come back; build a product on top and your own files can stay yours.
 
-The license for Rinux's own code is **not finalised yet** — it is tracked as ADR-0002 because it
-determines what we may reuse and how. Until that ADR is accepted, do not assume you may reuse this
-code beyond what GitHub's Terms of Service allow.
+The rationale, the alternatives that were rejected and — importantly — the **reuse policy** are in
+[ADR-0002](documentation/adr/0002-licencia.md). The short version:
+
+- Linux kernel code: **UAPI only** (syscall numbers, struct layouts, constants). Never its
+  implementation. GPL-2.0-only code is never linked into our binary.
+- Vendored base files keep their original headers; we do not rewrite other people's copyright.
+- When in doubt, we reimplement from the specification and record where each fact came from.
 
 ---
 

@@ -11,7 +11,7 @@
 | Base técnica | **Pendiente de ADR-0001** (no se escribe kernel propio hasta decidir) |
 | Último commit validado | `` (ver `git log`) |
 | Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → marcador `RINUX_BOOT_COMPLETE` (2026-11-30 20:05) |
-| Tests ejecutados | preflight de entorno + arranque verificado en QEMU (`tests/evidence/`) |
+| Tests ejecutados | arranque verificado 3/3, init estable 60 s, matriz de montajes |
 | Bloqueos | ninguno activo |
 
 ## Entorno verificado (2026-11-30)
@@ -34,7 +34,8 @@
 | Documentación base | implementado (parcial) | README, AGENTS, este fichero |
 | Investigación de ecosistema | en curso (subagentes) | `research/` |
 | Toolchain kernel en WSL | en curso | `make setup` |
-| Arranque verificable en QEMU | **validado** (3/3 `make boot` PASS; init aún se reinicia) | `tests/evidence/boot-2026-11-30.txt` |
+| Arranque verificable en QEMU | **validado** (3/3 `make boot` PASS) |
+| PID 1 | **estable 60 s** (12/12 latidos, sin reinicios) | `tests/evidence/boot-2026-11-30.txt` |
 
 
 ## Incidente 0001 (2026-11-30)
@@ -114,10 +115,9 @@ wsl -d Ubuntu -- bash -lc 'cd ~/rinux && make setup && make build && make boot'
 
 ## Siguiente objetivo
 
-1. Diagnosticar el bucle de reinicio de PID 1 (candidato: montajes fallidos → shell sale → el kernel
-   respawnea init). Criterio: PID 1 estable 60 s con shell utilizable.
-2. Vendorizar la base en `kernel/base/` con el fix del parser de componentes (H-05).
-3. Añadir `make boot` al pipeline local de CI.
+1. Causa raíz de H-08 (`procfs` mata al llamante) — es el bloqueo real para LTP y herramientas.
+2. Vendorizar la base con `kernel/base.lock` + `patches/` (en curso).
+3. Pipeline local de CI (`scripts/ci.sh`): setup + build + boot + estabilidad.
 
 ## Pruebas ejecutadas
 

@@ -2,15 +2,17 @@
 SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 .DEFAULT_GOAL := help
-.PHONY: help setup doctor build boot test lint audit image benchmark clean state
+.PHONY: help setup doctor base build boot test lint audit image clean state
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
-setup: ## Instala/verifica toolchain y dependencias (idempotente)
+setup: ## Instala toolchain, dependencias, base fijada y parches (idempotente)
 	@bash scripts/setup.sh
 doctor: ## Verifica el entorno
 	@bash scripts/doctor.sh
-build: ## Compila el kernel
+base: ## Muestra el estado de la base vendorizada y sus parches
+	@bash scripts/base.sh status
+build: ## Compila initramfs + kernel + ISO
 	@bash scripts/run.sh build
 boot: ## Arranca en QEMU y exige el marcador correcto
 	@bash scripts/run.sh boot
@@ -19,5 +21,11 @@ test: ## Batería de tests
 lint: ## fmt + clippy + unsafe documentado
 	@bash scripts/run.sh lint
 	@bash scripts/unsafe-audit.sh
+audit: ## Auditoría de unsafe y dependencias
+	@bash scripts/unsafe-audit.sh
+image: ## Genera la ISO arrancable
+	@bash scripts/run.sh image
 clean: ## Limpia artefactos de build
 	@bash scripts/run.sh clean
+state: ## Resumen del estado verificable
+	@bash scripts/state.sh

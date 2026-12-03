@@ -5,8 +5,7 @@ va como PR independiente (no comparten código).
 
 Base de referencia: `8c3943b217c97c05123b1af301f660cfa380e557` (2026-11-26).
 
-> No se ha publicado nada. Enviar un PR es una acción pública a nombre del propietario del repo:
-> requiere su autorización explícita.
+> **Enviados el 2026-12-03** con autorización del propietario. Ver el estado al final del documento.
 
 ---
 
@@ -100,5 +99,8 @@ Igual que el PR 1, con `git checkout -b fix/component-path` y el parche 0001.
 
 | PR | Parche | Validado en Rinux | Enviado |
 |---|---|---|---|
-| 1. `/proc/pid/exe` | `patches/0002` | sí (`readlink`, `make repro-procfs`, CI) | **no** |
-| 2. parser de componentes | `patches/0001` | sí (A/B en rutas con `src/`) | **no** |
+| 1. `/proc/pid/exe` | `patches/0002` | sí (`readlink`, `make repro-procfs`, CI) | **sí** — [#4364](https://github.com/asterinas/asterinas/pull/4364) · OPEN · MERGEABLE |
+| 2. parser de componentes | `patches/0001` | sí (A/B en rutas con `src/`) | **sí** — [#4365](https://github.com/asterinas/asterinas/pull/4365) · OPEN · MERGEABLE |
+
+Ramas publicadas en el fork: `isma-is-dev/asterinas` → `fix/proc-exe-interpreter` (638e388),
+`fix/component-path` (15408e5).

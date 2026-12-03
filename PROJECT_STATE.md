@@ -161,7 +161,7 @@ Causa raíz H-12 (`/proc/pid/exe` devolvía el script) **corregida** en
 | Init monta /proc, /sys y /dev | **hecho** | `test/artifacts/mounts.log`: 3 montajes OK, /proc/version legible, 12/12 latidos |
 | rseq (334) | **decisión documentada**: ENOSYS consciente | COMPATIBILITY.md (implementarlo a medias sería inseguro) |
 | Conformidad medida | **hecho**: 15/15, 0 divergencias | `tests/evidence/conformance-20261203-1816.txt`, `make conformance` |
-| Propuesta upstream | **preparada, no enviada** | `documentation/upstream/` (2 PRs con repro y parche) |
+| Propuesta upstream | **enviada** | [PR #4364](https://github.com/asterinas/asterinas/pull/4364) y [PR #4365](https://github.com/asterinas/asterinas/pull/4365), ambos OPEN y MERGEABLE |
 
 ## Siguiente objetivo
 

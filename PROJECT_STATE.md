@@ -11,7 +11,7 @@
 | Base técnica | Asterinas `8c3943b` (MPL-2.0), fijada en `kernel/base.lock` + `patches/` |
 | Último commit validado | `` (ver `git log`) |
 | Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → `RINUX_BOOT_COMPLETE` + init estable 60 s |
-| Tests ejecutados | arranque verificado 3/3, init estable 60 s, matriz de montajes |
+| Tests ejecutados | `make ci` (doctor/build/boot/stability) + repro de H-08 + matriz de montajes |
 | Bloqueos | ninguno activo |
 
 ## Entorno verificado (2026-11-30)
@@ -122,6 +122,12 @@ wsl -d Ubuntu -- bash -lc 'cd ~/rinux && make setup && make build && make boot'
 - **ADR-0002** propone **MPL-2.0** para el código propio (coherente con la base, copyleft por
   fichero, permite producto) y fija la política: de Linux solo UAPI, nunca implementación.
   `LICENSE` añadido. **Pendiente de ratificación del propietario.**
+
+## Verificación en un comando (2026-12-03)
+
+`make ci` ejecuta doctor → build → boot (marcador) → estabilidad 60 s y falla si cualquier paso
+falla. `make repro-procfs` reproduce H-08 de forma determinista y hoy **falla a propósito**: es el
+bug documentado, no una regresión nuestra.
 
 ## Siguiente objetivo
 

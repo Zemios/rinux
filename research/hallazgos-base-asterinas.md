@@ -78,10 +78,23 @@ en realidad el kernel está en idle). Con `earlycon` se ve todo desde el allocat
   | solo `procfs` | rc=0, luego el proceso muere y el kernel respawnea init (119 reinicios en 40 s) |
   | `devtmpfs` + `procfs` | ambos rc=0, muerte tras el primer latido (172 reinicios en 40 s) |
 
-- **Aislamiento:** la muerte no ocurre en el montaje sino justo después (el proceso alcanza a
-  imprimir el rc y el primer latido). No es el `fork` del subshell: se reproduce igual sin él.
-- **Estado:** sin causa raíz localizada todavía. Requiere depuración en el kernel (punto de
-  entrada: `kernel/core/src/fs/fs_impls/procfs` y el camino de montaje `sys_mount`).
+- **Aislamiento (2026-12-03, controles adicionales):**
+
+  | Caso | Resultado |
+  |---|---|
+  | `sleep` sin montar nada | sobrevive |
+  | `mount -t tmpfs` + `sleep` | sobrevive |
+  | `mount -t proc` + bucle de builtins (sin dormir) | sobrevive |
+  | `mount -t proc` + `fork`/`exec` sin dormir | sobrevive |
+  | `mount -t proc` + `sleep` | **muere** (85 re-inicios de init en 25 s) |
+
+  Es decir: no es el montaje, ni el `fork`, ni el temporizador por separado. Es la combinación
+  **procfs montado + proceso bloqueado en un temporizador**.
+- **Estado:** reproducido de forma determinista y convertido en test permanente
+  (`tests/kernel/procfs-sleep/`, `make repro-procfs`). Sin causa raíz localizada: el kernel mata al
+  proceso sin emitir mensaje, ni siquiera con `loglevel=debug`. Hipótesis de trabajo (no confirmada):
+  camino de expiración/despertar del temporizador tocando estructuras de procfs por PID
+  (`kernel/core/src/process/pid_table.rs`) o `ManagedTimeout` en `syscall/nanosleep.rs`.
 - **Impacto en Rinux:** el init funciona y es estable sin `/proc`, pero sin `/proc` no hay
   herramientas estándar (`ps`, `top`, lecturas de `/proc/self`), ni LTP completo.
 - **Decisión:** el init no monta `procfs`/ `sysfs` hasta que esto esté resuelto; se registra como

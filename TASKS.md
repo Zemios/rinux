@@ -33,3 +33,13 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 - [ ] `[BOOT]` Montajes `/proc`, `/sys`, `/dev` funcionando (hoy no se validan).
 - [ ] `[BASE]` Vendorizar Asterinas por commit en `kernel/base/` + `patches/0001-component-path.patch`.
 - [ ] `[CI]` Script `scripts/ci.sh`: setup + build + boot, ejecutable en un comando.
+
+## P0 de kernel (bloqueantes reales)
+
+- [ ] **H-08**: causa raíz de "procfs montado + proceso durmiendo → muere".
+      Repro permanente: `make repro-procfs` (`tests/kernel/procfs-sleep/`).
+      Siguiente paso: GDB con símbolos sobre el proceso que muere; breakpoints en el camino de
+      expiración de `ManagedTimeout` y en la liberación de dentries de procfs por PID.
+      Criterio de cierre: `make repro-procfs` imprime PASS.
+- [ ] `rseq` (334) sin implementar: glibc moderno lo llama al arrancar.
+- [ ] Auditoría de syscalls con la lista Pareto de `research/linux-abi.md` (47 cubren programas reales).

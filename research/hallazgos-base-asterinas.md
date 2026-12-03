@@ -116,3 +116,16 @@ PID 1. Resultado verificado: **12/12 latidos en 60 s y cero reinicios** (`RINUX_
 - **Prueba complementaria:** `cargo test -p component` en la base parcheada → 1 doctest, 0 fallos.
 - **Conclusión:** el parche sustituye el workaround (clonar fuera de `src/`) por una corrección
   real. Las rutas de los desarrolladores dejan de importar.
+
+## H-11 — La muerte es asíncrona y no depende de la duración del sleep
+
+- Con sleep 20 el proceso muere igual de rápido que con sleep 3: el temporizador no es el
+  disparador, es solo el momento en que el fallo se hace visible.
+- mount -t tmpfs dos veces: sobrevive. mount -t proc una o dos veces: muere.
+- Traza de PIDs (P1_pid=$$ / mount / P2_pid=$$ / sleep / P3_pid=$$): PID 1 imprime P1 y P2 y
+  desaparece; los siguientes (3, 4, 5...) mueren antes de P2, o sea, en el montaje o justo después.
+- Interpretación: el fallo está en algo que ocurre tras montar procfs (retorno del sys_mount,
+  liberación de rutas, o la siguiente entrada a espacio de usuario). Es una carrera: a veces el
+  proceso alcanza a imprimir una línea más.
+- Revertir 4fc1c01 ("Simplify code in sleep-related syscalls") no lo arregla (85 reinicios).
+  Descartado como causa.

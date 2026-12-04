@@ -1,43 +1,50 @@
 #!/bin/sh
 # /init de Rinux — PID 1 del initramfs.
 #
-# Cada operación potencialmente fallible va aislada: si el kernel mata al
-# llamante, PID 1 sobrevive y lo reporta en vez de morir en silencio.
+# Dos modos, seleccionados por /etc/rinux-mode (lo crea scripts/build-initramfs.sh):
+#   stability (por defecto) -> 12 latidos y marcador de 60 s (CI)
+#   shell                   -> shell interactiva en la consola serie
 #
-# Historia: hasta el parche 0002, montar procfs aquí provocaba un bucle de init
-# porque /proc/pid/exe devolvía el script en vez del intérprete y busybox se
-# re-ejecutaba. Ya está corregido y validado (H-12).
+# Cada montaje va aislado: si el kernel mata al llamante, PID 1 sobrevive.
+
+MODE=stability
+[ -r /etc/rinux-mode ] && MODE=$(cat /etc/rinux-mode)
 
 echo RINUX_BOOT_COMPLETE
-echo RINUX_INIT_PID1
+echo "RINUX_MODE=$MODE"
 uname -a
-id
 
 try_mount() {
     fstype="$1"; target="$2"; src="$3"
-    [ -d "$target" ] || { echo "MOUNT $fstype: SKIP (sin punto de montaje)"; return 0; }
+    [ -d "$target" ] || return 0
     ( mount -t "$fstype" "$src" "$target" )
     rc=$?
-    case "$rc" in
-        0)   echo "MOUNT $fstype -> $target: OK" ;;
-        139) echo "MOUNT $fstype -> $target: CRASH" ;;
-        *)   echo "MOUNT $fstype -> $target: FAIL rc=$rc" ;;
-    esac
+    [ "$rc" -eq 0 ] && echo "MOUNT $fstype -> $target: OK" || echo "MOUNT $fstype -> $target: rc=$rc"
     return 0
 }
 
 try_mount proc     /proc proc
 try_mount sysfs    /sys  sysfs
 try_mount devtmpfs /dev  devtmpfs
-
+try_mount tmpfs    /tmp  tmpfs
 echo RINUX_MOUNTS_DONE
 
-echo -n "PROC_VERSION: "; cat /proc/version 2>/dev/null || echo "(no disponible)"
-echo -n "PROC_CMDLINE: "; cat /proc/cmdline 2>/dev/null || echo "(no disponible)"
-echo -n "PROC_SELF_EXE: "; readlink /proc/self/exe 2>/dev/null || echo "(no disponible)"
-echo -n "DEV_NODES: "; ls /dev 2>/dev/null | wc -l
-echo -n "SYS_ENTRIES: "; ls /sys 2>/dev/null | wc -l
-echo RINUX_INIT_READY
+if [ "$MODE" = "shell" ]; then
+    echo
+    echo "=============================================="
+    echo " Rinux — shell interactiva (PID 1)"
+    echo " uname -a | cat /proc/version | ls / | ps"
+    echo " cat /proc/self/exe | cat /proc/meminfo"
+    echo " Para salir de QEMU: Ctrl-A y luego X"
+    echo " (exit mata a PID 1 y el kernel entra en panico,"
+    echo "  igual que en Linux: no es un fallo)"
+    echo "=============================================="
+    echo
+    export PATH=/bin
+    HOME=/
+    export HOME
+    exec /bin/sh -i
+fi
 
 i=0
 while [ $i -lt 12 ]; do

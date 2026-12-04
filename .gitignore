@@ -10,3 +10,6 @@ qemu-*.pid
 
 # artefactos de pruebas (logs de QEMU, ISOs, kernels construidos)
 tests/artifacts/
+
+# tablero local de paridad (no se versiona)
+PARITY.md

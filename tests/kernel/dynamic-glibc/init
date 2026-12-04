@@ -1,0 +1,29 @@
+#!/bin/sh
+echo RINUX_BOOT_COMPLETE
+echo DYNLINK_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs tmpfs /tmp
+mount -t sysfs sysfs /sys
+
+echo '== true =='
+/bin/true; echo "rc=$?"
+
+echo '== echo (coreutils dinamico) =='
+/bin/echo DYNAMIC_COREUTILS; echo "rc=$?"
+
+echo '== dash (shell POSIX dinamica) =='
+/bin/dash -c 'echo DASH_OK; echo "dash_pid=$$"'; echo "rc=$?"
+
+echo '== python3 =='
+if [ -x /usr/bin/python3 ]; then
+  /usr/bin/python3 -c 'print(1)' > /tmp/py.out 2>&1
+  echo "py_rc=$?"
+  head -4 /tmp/py.out
+else
+  echo 'python3 no incluido'
+fi
+
+echo DYNLINK_END
+i=0
+while [ $i -lt 3 ]; do i=$((i+1)); sleep 2; done

@@ -1,0 +1,27 @@
+# Evidencia: enlazado dinámico glibc (2026-12-04)
+
+Comando: bash scripts/dynlink.sh
+Kernel: rinux @ bb8a9e3 (asterinas 8c3943b + patches 0001, 0002)
+QEMU: 2 vCPU, KVM, OVMF, 2 GB
+
+```
+DYNLINK_START
+== true ==
+rc=0
+== echo (coreutils dinamico) ==
+DYNAMIC_COREUTILS
+rc=0
+== dash (shell POSIX dinamica) ==
+DASH_OK
+dash_pid=8
+rc=0
+== python3 ==
+py_rc=0
+1
+DYNLINK_END
+```
+
+Syscalls distintas usadas: 46 (todas implementadas).
+Única no implementada: rseq (334), tolerada por glibc.
+
+Log completo: tests/artifacts/dynlink.log (no versionado).

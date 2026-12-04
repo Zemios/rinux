@@ -7,7 +7,7 @@
 | Nivel | Descripción | Estado |
 |---|---|---|
 | L0 | Binario estático (musl/busybox), syscalls básicas | **parcial** — busybox ash corre, ejecuta `uname`, `cat`, `mount` |
-| L1 | Dinámico glibc (ld.so, libc.so.6) | no probado |
+| L1 | Dinámico glibc (ld.so, libc.so.6) | **validado** — true, echo, dash, python3 (tests/evidence/dynlink-2026-12-04.txt) |
 | L2 | Threads reales, futex, señales, `clone` | no probado (se ve `SYS_CLONE`, `SYS_RT_SIGACTION`, `SYS_FUTEX` en traza) |
 | L3 | Navegador | fuera de alcance |
 | L4 | Contenedores | fuera de alcance |
@@ -30,7 +30,7 @@
 | `rseq` (334) | glibc moderno lo usa al arrancar | warning, no fatal |
 | ~~`/proc/self/exe` apuntaba al script~~ | rompía busybox y cualquier binario que se re-ejecute | **corregido** por `patches/0002` (validado: `exe=/bin/busybox`, `EXE_OK`) |
 | Montaje de `/proc` y `/sys` | el init aún no los monta; `/dev` (devtmpfs) sí | pendiente de validar tras el arreglo de H-12 |
-| Enlazado dinámico | bloquea casi todo el software real | prioridad L1 |
+| Enlazado dinámico | **resuelto** con binarios reales | pendiente empaquetado de dependencias |
 
 ## Metodología (obligatoria)
 

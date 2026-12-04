@@ -12,7 +12,7 @@
 | Último commit validado | `` (ver `git log`) |
 | Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → `RINUX_BOOT_COMPLETE` + init estable 60 s |
 | Tests ejecutados | `make ci` (doctor/build/boot/stability) + repro de H-08 + matriz de montajes |
-| Bloqueos | ninguno activo (H-08 cerrado) |
+| Bloqueos | ninguno activo; L1 (dinámico glibc) validado |
 
 ## Entorno verificado (2026-11-30)
 
@@ -162,6 +162,13 @@ Causa raíz H-12 (`/proc/pid/exe` devolvía el script) **corregida** en
 | rseq (334) | **decisión documentada**: ENOSYS consciente | COMPATIBILITY.md (implementarlo a medias sería inseguro) |
 | Conformidad medida | **hecho**: 15/15, 0 divergencias | `tests/evidence/conformance-20261203-1816.txt`, `make conformance` |
 | Propuesta upstream | **enviada** | [PR #4364](https://github.com/asterinas/asterinas/pull/4364) y [PR #4365](https://github.com/asterinas/asterinas/pull/4365), ambos OPEN y MERGEABLE |
+
+## Hito: enlazado dinámico glibc validado (2026-12-04)
+
+Binarios reales de Ubuntu ejecutándose sobre Rinux: `/bin/true`, `/bin/echo` (coreutils),
+`/bin/dash` (shell POSIX dinámica) y `python3` con stdlib (`print(1)` → `1`, rc=0).
+Método y límites en research/glibc-dynamic.md; evidencia en tests/evidence/dynlink-2026-12-04.txt.
+El único hueco observado es `rseq` (334), que glibc tolera.
 
 ## Siguiente objetivo
 

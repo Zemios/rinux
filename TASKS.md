@@ -22,6 +22,8 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 
 ## P2 — Siguientes
 
+- [x] `[TEST]` Enlazado dinámico glibc validado (true, echo, dash, python3) — `scripts/dynlink.sh`.
+- [ ] `[TEST]` Probar `git --version` y un servidor HTTP en Python.
 - [ ] `[TEST]` Ejecutar LTP (subconjunto) contra la base elegida y publicar tasa de éxito.
 - [ ] `[BENCH]` Baseline de rendimiento vs Linux en QEMU (mismo hardware virtual).
 - [ ] `[USERSPACE]` Init propio + utilidades base.

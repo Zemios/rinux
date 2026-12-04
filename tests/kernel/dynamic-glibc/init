@@ -15,6 +15,15 @@ echo '== echo (coreutils dinamico) =='
 echo '== dash (shell POSIX dinamica) =='
 /bin/dash -c 'echo DASH_OK; echo "dash_pid=$$"'; echo "rc=$?"
 
+echo '== git --version =='
+if [ -x /usr/bin/git ]; then
+  /usr/bin/git --version > /tmp/git.out 2>&1
+  echo "git_rc=$?"
+  head -3 /tmp/git.out
+else
+  echo 'git no incluido'
+fi
+
 echo '== python3 =='
 if [ -x /usr/bin/python3 ]; then
   /usr/bin/python3 -c 'print(1)' > /tmp/py.out 2>&1

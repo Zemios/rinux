@@ -63,3 +63,24 @@ que glibc espera: desactiva rseq y sigue. **No se implementa a medias** porque u
 parcial (registrar la estructura sin abortar en preempción) haría que glibc usara secciones
 críticas sin protección y corrompiera memoria de forma sutil. Requiere hooks del planificador
 (actualizar `cpu_id` y abortar al migrar); es una tarea propia, no un stub.
+
+## Aplicaciones reales y red (2026-12-04)
+
+| Programa | Resultado |
+|---|---|
+| /bin/true, /bin/echo (coreutils) | rc=0 |
+| /bin/dash (shell POSIX dinámica) | rc=0 |
+| python3 + stdlib | print(1) -> 1, rc=0 |
+| git --version | git version 2.53.0, rc=0 |
+| python3 -m http.server | bind OK; petición TCP desde el host: NO (curl 56) |
+
+| Capacidad de red | Estado | Evidencia |
+|---|---|---|
+| virtio-net (moderno) | PROB | eth0 con MAC 52:54:00:12:34:56 |
+| virtio-net (legacy / I/O BAR) | **BLOQ** | "virtio: I/O BAR is not supported" (H-14) |
+| IP por ioctl (ifconfig) | PROB | inet addr:10.0.2.15 |
+| IP por netlink (ip addr add) | **BLOQ** | el proceso se cuelga en recvmsg (H-13) |
+| ruta por defecto (route add) | **FALLA** | rc=1 |
+| TCP extremo a extremo | **FALLA** | curl_rc=56, el servidor no registra la petición |
+
+Detalle, hipótesis y siguiente paso: research/network-http.md.

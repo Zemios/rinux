@@ -170,6 +170,19 @@ Binarios reales de Ubuntu ejecutándose sobre Rinux: `/bin/true`, `/bin/echo` (c
 Método y límites en research/glibc-dynamic.md; evidencia en tests/evidence/dynlink-2026-12-04.txt.
 El único hueco observado es `rseq` (334), que glibc tolera.
 
+## Aplicaciones reales sobre Rinux (2026-12-04)
+
+| Aplicación | Resultado |
+|---|---|
+| /bin/true, /bin/echo (coreutils) | rc=0 |
+| /bin/dash (shell POSIX dinámica) | rc=0 |
+| python3 + stdlib | print(1) -> 1, rc=0 |
+| **git --version** | **git version 2.53.0, rc=0** |
+| python3 -m http.server | arranca y hace bind; el TCP desde el host no llega (curl 56) |
+
+Hallazgos de red: H-13 (netlink RTM_NEWADDR cuelga al llamante) y H-14 (virtio-net solo
+moderno). Detalle en research/network-http.md.
+
 ## Siguiente objetivo
 
 1. Causa raíz de H-08 (`procfs` mata al llamante) — es el bloqueo real para LTP y herramientas.

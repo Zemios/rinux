@@ -29,6 +29,7 @@ copy_bin /bin/true /bin/true
 copy_bin /bin/echo /bin/echo-dyn
 copy_bin /bin/dash /bin/dash
 copy_bin /usr/bin/python3 /usr/bin/python3
+copy_bin /usr/bin/git /usr/bin/git
 
 # stdlib de Python (si existe): permite distinguir "falta stdlib" de "fallo del kernel"
 for d in /usr/lib/python3.*; do

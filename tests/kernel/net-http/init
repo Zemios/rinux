@@ -1,0 +1,31 @@
+#!/bin/sh
+# Servidor HTTP real (Python) sobre virtio-net, con una peticion desde el host.
+echo RINUX_BOOT_COMPLETE
+echo NET_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+
+echo '== interfaces =='
+ip link show 2>&1 | head -6
+
+echo '== configurando eth0 con ioctls (netlink RTM_NEWADDR cuelga, ver H-13) =='
+ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up 2>&1; echo "ifconfig_rc=$?"
+route add default gw 10.0.2.2 2>&1; echo "route_rc=$?"
+ifconfig eth0 2>&1 | head -6
+
+echo '== arrancando http.server =='
+echo HTTP_BODY_OK > /tmp/index.html
+cd /tmp
+python3 -m http.server 8000 --bind 0.0.0.0 > /tmp/http.log 2>&1 &
+echo "server_pid=$?"
+sleep 3
+echo HTTP_SERVER_UP
+
+# esperar la peticion del host
+i=0
+while [ $i -lt 10 ]; do i=$((i+1)); sleep 2; done
+echo '== log del servidor =='
+cat /tmp/http.log 2>&1 | head -5
+echo NET_END

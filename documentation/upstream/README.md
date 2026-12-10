@@ -1,4 +1,5 @@
 # Propuestas upstream para asterinas/asterinas
+| 4. bind INADDR_ANY (H-15) | `patches/0004` | si (HTTP E2E con bind 0.0.0.0) | **si** — [#4461](https://github.com/asterinas/asterinas/pull/4461) - OPEN - MERGEABLE |
 
 Dos bugs reales encontrados al integrar Rinux, con reproducción mínima y parche validado. Cada uno
 va como PR independiente (no comparten código).

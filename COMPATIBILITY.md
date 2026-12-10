@@ -72,7 +72,7 @@ críticas sin protección y corrompiera memoria de forma sutil. Requiere hooks d
 | /bin/dash (shell POSIX dinámica) | rc=0 |
 | python3 + stdlib | print(1) -> 1, rc=0 |
 | git --version | git version 2.53.0, rc=0 |
-| python3 -m http.server | bind OK; petición TCP desde el host: NO (curl 56) |
+| python3 -m http.server | no llega a listen (getfqdn); servidor propio minimo: **funciona** (bind a IP concreta) |
 
 | Capacidad de red | Estado | Evidencia |
 |---|---|---|
@@ -81,6 +81,6 @@ críticas sin protección y corrompiera memoria de forma sutil. Requiere hooks d
 | IP por ioctl (ifconfig) | PROB | inet addr:10.0.2.15 |
 | IP por netlink (ip addr add) | **VAL** | sin cuelgue; duplicada EXCL -> EEXIST; IP nueva listada (2026-12-04) |
 | ruta por defecto (route add) | **FALLA** | rc=1 |
-| TCP extremo a extremo | **FALLA** | curl_rc=56, el servidor no registra la petición |
+| TCP extremo a extremo | **VAL** | curl host -> slirp -> servidor python invitado: HTTP_BODY_OK, rc=0 x2; pcap con handshake completo y checksums correctos |
 
 Detalle, hipótesis y siguiente paso: research/network-http.md.

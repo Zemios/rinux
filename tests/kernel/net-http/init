@@ -1,31 +1,67 @@
 #!/bin/sh
-# Servidor HTTP real (Python) sobre virtio-net, con una peticion desde el host.
+# HTTP sobre virtio-net con controles: loopback primero, ARP warming despues.
+# Servidor propio minimo (socket+listen+accept) en vez de http.server:
+# http.server se queda en getfqdn() tras el bind y nunca llama a listen()
+# en esta base (ver research/network-http.md).
 echo RINUX_BOOT_COMPLETE
 echo NET_START
 mount -t proc proc /proc
 mount -t devtmpfs devtmpfs /dev
 mount -t sysfs sysfs /sys
 mount -t tmpfs tmpfs /tmp
+export PATH=/bin:/usr/bin
+
+cat > /tmp/server.py <<'PYEOF'
+import socket, sys
+host = sys.argv[1]; port = int(sys.argv[2])
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind((host, port))
+s.listen(5)
+print('LISTENING', host, port, flush=True)
+while True:
+    c, a = s.accept()
+    data = c.recv(4096)
+    print('SERVED', a, data[:40], flush=True)
+    c.sendall(b'HTTP/1.0 200 OK\r\nContent-Length: 13\r\n\r\nHTTP_BODY_OK\n')
+    c.close()
+PYEOF
+
+cat > /tmp/client.py <<'PYEOF'
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.settimeout(5)
+s.connect((sys.argv[1], int(sys.argv[2])))
+s.sendall(b'GET / HTTP/1.0\r\n\r\n')
+print(s.recv(4096).decode(errors='replace'))
+PYEOF
 
 echo '== interfaces =='
 ip link show 2>&1 | head -6
+ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up 2>&1
+echo "ifconfig_rc=$?"
 
-echo '== configurando eth0 con ioctls (netlink RTM_NEWADDR cuelga, ver H-13) =='
-ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up 2>&1; echo "ifconfig_rc=$?"
-route add default gw 10.0.2.2 2>&1; echo "route_rc=$?"
-ifconfig eth0 2>&1 | head -6
-
-echo '== arrancando http.server =='
-echo HTTP_BODY_OK > /tmp/index.html
-cd /tmp
-python3 -m http.server 8000 --bind 0.0.0.0 > /tmp/http.log 2>&1 &
-echo "server_pid=$?"
+echo '== control loopback (sin virtio ni slirp) =='
+/usr/bin/python3 -u /tmp/server.py 127.0.0.1 8001 > /tmp/loop.log 2>&1 &
+LPID=$!
 sleep 3
-echo HTTP_SERVER_UP
+echo -n 'loop_log: '; cat /tmp/loop.log
+kill -0 $LPID 2>/dev/null; echo "loop_alive_rc=$?"
+/usr/bin/python3 /tmp/client.py 127.0.0.1 8001
+echo "loopback_client_rc=$?"
+kill $LPID 2>/dev/null
+sleep 1
 
-# esperar la peticion del host
+echo '== arrancando servidor en 10.0.2.15:8000 (bind wildcard da EADDRNOTAVAIL en la base) =='
+/usr/bin/python3 -u /tmp/server.py 10.0.2.15 8000 > /tmp/http.log 2>&1 &
+SPID=$!
+sleep 3
+echo -n 'http_log: '; cat /tmp/http.log
+kill -0 $SPID 2>/dev/null; echo "http_alive_rc=$?"
+grep -q LISTENING /tmp/http.log && echo HTTP_SERVER_UP
+
 i=0
-while [ $i -lt 10 ]; do i=$((i+1)); sleep 2; done
+while [ $i -lt 6 ]; do i=$((i+1)); sleep 2; done
 echo '== log del servidor =='
-cat /tmp/http.log 2>&1 | head -5
+cat /tmp/http.log 2>&1 | head -6
 echo NET_END

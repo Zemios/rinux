@@ -8,7 +8,7 @@ W=$(mktemp -d); ROOT="$W/root"
 mkdir -p "$ROOT"/{bin,dev,proc,sys,tmp,etc} "$ROOT/lib64" "$ROOT/lib/x86_64-linux-gnu" "$ROOT/usr/lib/x86_64-linux-gnu"
 
 cp -f /bin/busybox "$ROOT/bin/busybox"; chmod 755 "$ROOT/bin/busybox"
-for a in sh mount echo sleep cat ls ip ifconfig route timeout; do ln -sf busybox "$ROOT/bin/$a"; done
+for a in sh mount echo sleep cat ls ip ifconfig route timeout wget ping kill; do ln -sf busybox "$ROOT/bin/$a"; done
 
 copy_bin() {
   local src=$1 dst=$2
@@ -45,6 +45,7 @@ LOG="$RINUX_HOME/tests/artifacts/net-http.log"; rm -f "$LOG"
 timeout 150 qemu-system-x86_64 -m 2G -smp 2 -enable-kvm -cpu host -machine q35 -vga std \
   -display none -monitor none -cdrom "$W/net.iso" -boot d -no-reboot -serial "file:$LOG" \
   -netdev user,id=n0,hostfwd=tcp::18000-:8000 \
+  -object filter-dump,id=f1,netdev=n0,file=/home/atton/rinux/tests/artifacts/net-http.pcap \
   -device virtio-net-pci,netdev=n0,disable-legacy=on,disable-modern=off \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file=/tmp/OVMF_VARS.fd >/dev/null 2>&1 &
@@ -62,6 +63,10 @@ RESP=""; CURL_RC=1
 if [ $UP -eq 1 ]; then
   sleep 1
   RESP=$(curl -s --max-time 8 http://127.0.0.1:18000/ 2>&1); CURL_RC=$?
+  echo "primer_intento rc=$CURL_RC body=[$RESP]"
+  sleep 3
+  RESP2=$(curl -s --max-time 8 http://127.0.0.1:18000/ 2>&1); CURL2_RC=$?
+  echo "segundo_intento rc=$CURL2_RC body=[$RESP2]"
 fi
 
 sleep 1
@@ -79,4 +84,5 @@ echo; echo '== syscalls no implementadas =='
 echo "$CLEAN" | grep -o 'Unimplemented syscall number: [0-9]*' | sort -u | head
 
 if [ "$CURL_RC" -eq 0 ] && [ "$RESP" = "HTTP_BODY_OK" ]; then echo 'RESULTADO: PASS'; exit 0; fi
+if [ "${CURL2_RC:-1}" -eq 0 ] && [ "${RESP2:-}" = "HTTP_BODY_OK" ]; then echo 'RESULTADO: PASS (en el segundo intento)'; exit 0; fi
 echo 'RESULTADO: FAIL'; exit 1

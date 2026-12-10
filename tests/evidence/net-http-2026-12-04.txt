@@ -1,0 +1,21 @@
+# Evidencia: HTTP extremo a extremo sobre virtio-net (2026-12-04)
+
+Comando: bash scripts/net-http.sh   (targets: make net-http tras este commit)
+Kernel: asterinas 8c3943b + patches 0001, 0002, 0003
+Red: virtio-net moderno (disable-legacy=on) + slirp hostfwd tcp 18000->8000
+
+primer_intento rc=0 body=[HTTP_BODY_OK]
+segundo_intento rc=0 body=[HTTP_BODY_OK]
+RESULTADO: PASS
+
+Captura (filter-dump de QEMU, tests/artifacts/net-http.pcap, no versionada):
+  ARP who-has 10.0.2.15 tell 10.0.2.2 / Reply ... is-at 52:54:00:12:34:56
+  ARP who-has 10.0.2.2 tell 10.0.2.15 / Reply 10.0.2.2 is-at 52:55:0a:00:02:02
+  10.0.2.2:43474 > 10.0.2.15:8000 [S] -> [S.] SYN-ACK -> datos -> [F.] FIN graceful
+  checksums correctos en ambos sentidos (tcpdump -vvv)
+
+Control loopback en el invitado: servidor python en 127.0.0.1:8001 + cliente python
+-> respuesta HTTP correcta (accept4 en traza), rc=0.
+
+Hallazgo asociado H-15: bind a 0.0.0.0 en Asterinas devuelve EADDRNOTAVAIL;
+bind a la IP concreta de la interfaz funciona.

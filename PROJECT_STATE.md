@@ -199,6 +199,19 @@ Causa raiz (tres piezas, ver research/network-http.md):
 
 Arreglo en patches/0003-netlink-newaddr-ack.patch (8 ficheros). Limitaciones documentadas: una sola CIDR IPv4 por interfaz (reemplaza, no anade en lista), IPv6 NEWADDR -> EAFNOSUPPORT, cambiar el estado del enlace (NEWLINK IFF_UP) -> EOPNOTSUPP, sin notificacion multicast.
 
+## HTTP extremo a extremo sobre virtio-net (2026-12-04 noche)
+
+| Paso | Resultado |
+|---|---|
+| curl host -> slirp hostfwd -> python (invitado) | **rc=0, HTTP_BODY_OK**, primer intento |
+| segundo curl | rc=0 |
+| captura filter-dump | handshake completo, FIN graceful, checksums correctos |
+| loopback en invitado | servidor+cliente python OK (accept4) |
+
+El fallo anterior (curl 56) era del test, no de la pila: http.server nunca llamaba a listen() en esta base (se quedaba tras el bind, en resolucion/getfqdn), y sin listener la pila responde RST correctamente.
+
+Hallazgo nuevo H-15: bind a INADDR_ANY (0.0.0.0) devuelve EADDRNOTAVAIL en Asterinas; bind a la IP concreta funciona. Pendiente de arreglo en kernel, registrado en TASKS.
+
 ## Siguiente objetivo
 
 1. Causa raíz de H-08 (`procfs` mata al llamante) — es el bloqueo real para LTP y herramientas.

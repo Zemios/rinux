@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 .DEFAULT_GOAL := help
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -39,5 +39,7 @@ conformance: ## Conformidad diferencial Linux vs Rinux (mismo binario)
 	@bash scripts/conformance.sh
 repro-netlink: ## Reproduce H-13 (netlink RTM_NEWADDR cuelga)
 	@bash scripts/repro.sh netlink-newaddr || true
+net-http: ## HTTP extremo a extremo: curl del host contra python en el invitado
+	@bash scripts/net-http.sh
 state: ## Resumen del estado verificable
 	@bash scripts/state.sh

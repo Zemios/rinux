@@ -93,3 +93,38 @@ Limitaciones conocidas y declaradas:
 - RTM_NEWROUTE sigue sin implementar (la ruta por defecto de smoltcp viene de la creacion de la interfaz, no de netlink).
 
 El handshake TCP del http.server sigue fallando (curl 56): es el siguiente objetivo, separado de H-13.
+
+---
+
+## Actualizacion 2026-12-04 noche: TCP extremo a extremo FUNCIONA (y H-15)
+
+Resultado medido con scripts/net-http.sh (ahora con captura filter-dump a tests/artifacts/net-http.pcap):
+
+| Paso | Resultado |
+|---|---|
+| curl desde el host (hostfwd 18000) | rc=0, body HTTP_BODY_OK, en el PRIMER intento |
+| segundo curl | rc=0, HTTP_BODY_OK |
+| captura pcap | ARP en ambos sentidos; SYN -> SYN-ACK -> PSH datos -> FIN graceful en ambos intentos; checksums correctos en ambos sentidos (tcpdump -vvv) |
+| control loopback en el invitado | python server en 127.0.0.1:8001 + cliente python: respuesta HTTP correcta, accept4 en traza |
+| syscalls distintas en la sesion | 63 |
+
+Es decir: el handshake TCP, la entrega de datos y el cierre graceful funcionan sobre virtio-net + slirp. El fallo anterior (curl 56) NO era de la pila de red.
+
+### H-15 — bind a INADDR_ANY falla con EADDRNOTAVAIL
+
+Quedo al descubierto al sustituir http.server por un servidor propio minimo (socket+listen+accept):
+- bind a 127.0.0.1:8001 -> OK, listen + accept4 + datos OK (loopback).
+- bind a 0.0.0.0:8000 -> OSError Errno 99 Cannot assign requested address (EADDRNOTAVAIL), el proceso muere antes de listen.
+- bind a 10.0.2.15:8000 (IP concreta de eth0) -> OK, y el servicio responde al host.
+
+El test bindea ahora la IP concreta. El arreglo correcto (que el bind wildcard de bigtcp acepte INADDR_ANY eligiendo la direccion de la interfaz) es trabajo de kernel pendiente, registrado en TASKS.
+
+### Por que http.server nunca llego a escuchar
+
+Con http.server el proceso hacia bind + getsockname y dos sockets UDP (consistente con getfqdn/resolucion), pero nunca aparecia SYS_LISTEN en la traza. Sin listen, la pila responde RST a los SYN, que era exactamente el curl 56 observado. El servidor propio si llama a listen y funciona a la primera.
+
+Nota: http.server de CPython usa sockets dual-stack IPv6; el detalle fino de en que llamada se bloquea queda como no verificado, pero el discriminante es claro: con listen() alcanzado, el TCP funciona.
+
+### ARP
+
+La hipotesis del swarm (sin snooping ARP, el primer SYN-ACK se descarta hasta aprender la MAC del gateway) se observa en la captura del intento fallido anterior, pero con el listener real el flujo se recupero y completo sin RST. La mejora de snooping propuesta por el swarm queda como optimizacion registrada, no como bloqueante.

@@ -128,3 +128,13 @@ Nota: http.server de CPython usa sockets dual-stack IPv6; el detalle fino de en 
 ### ARP
 
 La hipotesis del swarm (sin snooping ARP, el primer SYN-ACK se descarta hasta aprender la MAC del gateway) se observa en la captura del intento fallido anterior, pero con el listener real el flujo se recupero y completo sin RST. La mejora de snooping propuesta por el swarm queda como optimizacion registrada, no como bloqueante.
+
+### H-15 resuelto (patches/0004)
+
+El bind wildcard fallaba en tres capas, corregidas en 3 ficheros:
+1. route/mod.rs lookup_local_iface: unspecified -> primera interfaz no-loopback con direccion de la familia (fallback loopback). Antes: EADDRNOTAVAIL.
+2. aster-bigtcp poll.rs: fallback de busqueda de listener a la clave wildcard (0.0.0.0, puerto) cuando la exacta no casa.
+3. aster-bigtcp tcp_listen.rs: si la direccion es unspecified se escucha solo por puerto (smoltcp addr=None) en vez de Some(0.0.0.0), cuyo accepts() exigia dst==0.0.0.0.
+
+Validacion: servidor python minimo bindeando 0.0.0.0:8000 recibe el curl del host (rc=0, HTTP_BODY_OK, primer intento; captura en tests/artifacts/net-http.pcap).
+Limitacion: el puerto wildcard se registra solo en la interfaz elegida (no-loopback preferente); una conexion a 127.0.0.1 contra un listener 0.0.0.0 en eth0 no entraria por loopback. Registrar en todas las interfaces queda como TODO en el codigo.

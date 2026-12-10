@@ -212,6 +212,15 @@ El fallo anterior (curl 56) era del test, no de la pila: http.server nunca llama
 
 Hallazgo nuevo H-15: bind a INADDR_ANY (0.0.0.0) devuelve EADDRNOTAVAIL en Asterinas; bind a la IP concreta funciona. Pendiente de arreglo en kernel, registrado en TASKS.
 
+## H-15 resuelto: bind a INADDR_ANY funciona (2026-12-04 noche)
+
+El bind wildcard fallaba en tres capas (arreglo en patches/0004, 3 ficheros):
+1. lookup_local_iface(0.0.0.0) buscaba la direccion exacta en la tabla local -> EADDRNOTAVAIL. Ahora elige la primera interfaz no-loopback con direccion de la familia.
+2. El listener se registraba con clave (0.0.0.0, puerto) pero el SYN entrante se buscaba por (dst, puerto) exacto; fallback a la clave wildcard en poll.rs.
+3. smoltcp recibia listen_endpoint con addr=Some(0.0.0.0) y su accepts() solo casa dst==0.0.0.0; ahora, si la direccion es unspecified, se escucha solo por puerto (addr=None).
+
+Validado: servidor python bindeando 0.0.0.0:8000 recibe curl del host (rc=0, HTTP_BODY_OK, primer intento). Limitacion declarada: el puerto wildcard queda registrado solo en la interfaz elegida, no en loopback.
+
 ## Siguiente objetivo
 
 1. Causa raíz de H-08 (`procfs` mata al llamante) — es el bloqueo real para LTP y herramientas.

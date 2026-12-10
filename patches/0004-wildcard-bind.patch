@@ -1,0 +1,101 @@
+diff --git a/kernel/core/src/net/route/mod.rs b/kernel/core/src/net/route/mod.rs
+index 3ad0b9a..fb9651b 100644
+--- a/kernel/core/src/net/route/mod.rs
++++ b/kernel/core/src/net/route/mod.rs
+@@ -209,6 +209,38 @@ pub(super) fn lookup_iface(dst: IpAddress) -> Result<Arc<Iface>> {
+ 
+ /// Looks up the interface that owns a local IP address.
+ pub(super) fn lookup_local_iface(address: IpAddress) -> Result<Arc<Iface>> {
++    // Binding to INADDR_ANY / in6addr_any succeeds on Linux: the socket then
++    // receives on every local address of the family. Asterinas binds a port to a
++    // single iface, so approximate the wildcard with the first non-loopback
++    // iface that owns an address of the family, falling back to any iface with
++    // such an address (e.g. loopback-only setups) instead of failing the bind
++    // with EADDRNOTAVAIL.
++    //
++    // TODO: register the bound port on every iface of the family so a wildcard
++    // socket really receives everywhere.
++    if address.is_unspecified() {
++        let has_family_addr = |iface: &Arc<Iface>| match address {
++            IpAddress::Ipv4(_) => iface.ipv4_cidr().is_some(),
++            IpAddress::Ipv6(_) => iface.ipv6_cidr().is_some(),
++        };
++        let mut fallback = None;
++        for iface in iface::iter_all_ifaces() {
++            if !has_family_addr(iface) {
++                continue;
++            }
++            if iface.type_() != InterfaceType::LOOPBACK {
++                return Ok(iface.clone());
++            }
++            fallback = Some(iface.clone());
++        }
++        return fallback.ok_or_else(|| {
++            errno!(
++                EADDRNOTAVAIL,
++                "no interface has an address of the requested family"
++            )
++        });
++    }
++
+     let (type_, iface) = match address {
+         IpAddress::Ipv4(address) => {
+             let entry = IPV4_ROUTE_MANAGER
+diff --git a/kernel/libs/aster-bigtcp/src/iface/poll.rs b/kernel/libs/aster-bigtcp/src/iface/poll.rs
+index 95e0aac..d6b6112 100644
+--- a/kernel/libs/aster-bigtcp/src/iface/poll.rs
++++ b/kernel/libs/aster-bigtcp/src/iface/poll.rs
+@@ -7,7 +7,7 @@ use smoltcp::{
+     storage::SliceLike,
+     wire::{
+         IPV4_HEADER_LEN, IPV4_MIN_MTU, Icmpv4DstUnreachable, IpAddress, IpProtocol, IpRepr,
+-        Ipv4Address, Ipv4Repr, TcpControl, TcpRepr, UDP_HEADER_LEN, UdpRepr,
++        Ipv4Address, Ipv4Repr, Ipv6Address, TcpControl, TcpRepr, UDP_HEADER_LEN, UdpRepr,
+     },
+ };
+ 
+@@ -236,7 +236,20 @@ impl<E: Ext> PollContext<'_, E> {
+         // Process packets that request to create new connections second.
+         if tcp_repr.control == TcpControl::Syn && tcp_repr.ack_number.is_none() {
+             let listener_key = ListenerKey::new(ip_repr.dst_addr(), tcp_repr.dst_port);
+-            if let Some(listener) = self.sockets.lookup_listener(&listener_key) {
++            // A listener bound to INADDR_ANY/in6addr_any is registered under the
++            // unspecified address, so an exact-address lookup misses it and the
++            // SYN falls through to the RST reply below. Fall back to the wildcard
++            // key of the same family (Linux matches wildcard listeners for any
++            // local destination address).
++            let listener = self.sockets.lookup_listener(&listener_key).or_else(|| {
++                let wildcard_addr = match ip_repr.dst_addr() {
++                    IpAddress::Ipv4(_) => IpAddress::Ipv4(Ipv4Address::UNSPECIFIED),
++                    IpAddress::Ipv6(_) => IpAddress::Ipv6(Ipv6Address::UNSPECIFIED),
++                };
++                let wildcard_key = ListenerKey::new(wildcard_addr, tcp_repr.dst_port);
++                self.sockets.lookup_listener(&wildcard_key)
++            });
++            if let Some(listener) = listener {
+                 let (processed, new_tcp_conn) =
+                     listener.process(&mut self.iface, ip_repr, tcp_repr, payload.clone());
+ 
+diff --git a/kernel/libs/aster-bigtcp/src/socket/bound/tcp_listen.rs b/kernel/libs/aster-bigtcp/src/socket/bound/tcp_listen.rs
+index a4f2e5c..319373d 100644
+--- a/kernel/libs/aster-bigtcp/src/socket/bound/tcp_listen.rs
++++ b/kernel/libs/aster-bigtcp/src/socket/bound/tcp_listen.rs
+@@ -90,7 +90,17 @@ impl<E: Ext> TcpListener<E> {
+ 
+             option.apply(&mut socket);
+ 
+-            if let Err(err) = socket.listen(local_endpoint) {
++            // A wildcard bind (INADDR_ANY) must listen on every local address.
++            // smoltcp represents that as a listen endpoint with no address;
++            // passing the unspecified address through would make its accepts()
++            // only match packets addressed to 0.0.0.0 itself, and every SYN would
++            // be answered with RST. Listen by port only in that case.
++            let listen_result = if local_endpoint.addr.is_unspecified() {
++                socket.listen(local_endpoint.port)
++            } else {
++                socket.listen(local_endpoint)
++            };
++            if let Err(err) = listen_result {
+                 return Err((bound, err.into()));
+             }
+ 

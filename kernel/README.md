@@ -35,3 +35,4 @@ A patch is accepted only if it:
 | `0001-component-path.patch` | Fixes component path parsing when the checkout path itself contains `src/` | validated (A/B boot test) |
 | `0002-proc-exe-interpreter.patch` | `/proc/pid/exe` must report the ELF actually loaded (the interpreter for shebang scripts), not the script path | validated (BusyBox applet dispatch; `make repro-procfs` passes) |
 | `patches/0003-netlink-newaddr-ack.patch` | netlink: ACK con pid correcto (sin cuelgue) y handler RTM_NEWADDR/NEWLINK IPv4 | validado (repro netlink-newaddr PASS) |
+| `patches/0004-wildcard-bind.patch` | INADDR_ANY binds work (lookup, listener matching, smoltcp listen endpoint) | validado (HTTP E2E con bind 0.0.0.0) |

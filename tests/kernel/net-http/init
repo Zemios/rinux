@@ -52,8 +52,8 @@ echo "loopback_client_rc=$?"
 kill $LPID 2>/dev/null
 sleep 1
 
-echo '== arrancando servidor en 10.0.2.15:8000 (bind wildcard da EADDRNOTAVAIL en la base) =='
-/usr/bin/python3 -u /tmp/server.py 10.0.2.15 8000 > /tmp/http.log 2>&1 &
+echo '== arrancando servidor en 0.0.0.0:8000 (wildcard, H-15) =='
+/usr/bin/python3 -u /tmp/server.py 0.0.0.0 8000 > /tmp/http.log 2>&1 &
 SPID=$!
 sleep 3
 echo -n 'http_log: '; cat /tmp/http.log

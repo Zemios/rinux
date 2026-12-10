@@ -27,7 +27,7 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 - [x] [NET] H-13: netlink RTM_NEWADDR responde (pid correcto + handler IPv4). Ver patches/0003.
 - [ ] [NET] H-14: virtio-net legacy (I/O BAR is not supported).
 - [x] [NET] Handshake TCP extremo a extremo: curl -> HTTP_BODY_OK (pcap completo, verificado).
-- [ ] [NET] H-15: bind a INADDR_ANY devuelve EADDRNOTAVAIL en Asterinas; debe aceptar y elegir la direccion de la interfaz.
+- [x] [NET] H-15: bind a INADDR_ANY: lookup, matching de listener y listen de smoltcp corregidos (patches/0004). Pendiente: registrar en todas las interfaces (loopback incluido).
 - [ ] [NET] http.server de CPython no llega a listen en Asterinas (se queda tras bind); diagnosticar getfqdn/DNS sin resolv.conf.
 - [ ] `[TEST]` Ejecutar LTP (subconjunto) contra la base elegida y publicar tasa de éxito.
 - [ ] `[BENCH]` Baseline de rendimiento vs Linux en QEMU (mismo hardware virtual).

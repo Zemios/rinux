@@ -1,0 +1,12 @@
+# Evidencia: bind INADDR_ANY / H-15 (2026-12-04)
+
+Comando: bash scripts/net-http.sh  (servidor python bindeando 0.0.0.0:8000)
+Kernel: asterinas 8c3943b + patches 0001-0004
+
+primer_intento rc=0 body=[HTTP_BODY_OK]
+segundo_intento rc=0 body=[HTTP_BODY_OK]
+RESULTADO: PASS
+
+Antes del arreglo: bind('0.0.0.0', 8000) -> OSError Errno 99 EADDRNOTAVAIL.
+Tras el arreglo: LISTENING + respuesta HTTP al curl del host (ver captura).
+Limitacion: el puerto wildcard queda en la interfaz elegida (no-loopback preferente).

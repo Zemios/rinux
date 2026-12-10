@@ -16,7 +16,7 @@ MARKER="REPRO_SURVIVED"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK"/{bin,dev,proc,sys,tmp,etc}
 cp -f /bin/busybox "$WORK/bin/busybox"; chmod 755 "$WORK/bin/busybox"
-for a in sh mount echo sleep cat ls; do ln -sf busybox "$WORK/bin/$a"; done
+for a in sh mount echo sleep cat ls ip ifconfig route timeout readlink; do ln -sf busybox "$WORK/bin/$a"; done
 cp -f "$CASE_DIR/init" "$WORK/init"; chmod 755 "$WORK/init"
 ( cd "$WORK" && find . | cpio -o -H newc --quiet | gzip -9 ) > "$WORK/initramfs.cpio.gz"
 
@@ -29,12 +29,13 @@ rm -rf "$STAGE" "$WORK/initramfs.cpio.gz"
 
 cp -f /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/OVMF_VARS.fd
 rm -f "$OUT"
-timeout 35 qemu-system-x86_64 -m 2G -smp 1 -enable-kvm -cpu host -machine q35 -vga std \
+timeout 60 qemu-system-x86_64 -m 2G -smp 1 -enable-kvm -cpu host -machine q35 -vga std \
+    -netdev user,id=n0 -device virtio-net-pci,netdev=n0,disable-legacy=on,disable-modern=off \
   -display none -monitor none -cdrom "$WORK/repro.iso" -boot d -no-reboot -serial "file:$OUT" \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,format=raw,file=/tmp/OVMF_VARS.fd >/dev/null 2>&1 &
 QP=$!
-for _ in $(seq 1 30); do
+for _ in $(seq 1 55); do
   grep -q "$MARKER" "$OUT" 2>/dev/null && break
   kill -0 $QP 2>/dev/null || break
   sleep 1

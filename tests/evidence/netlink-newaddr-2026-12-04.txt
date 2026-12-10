@@ -1,0 +1,19 @@
+# Evidencia: netlink RTM_NEWADDR / H-13 (2026-12-04)
+
+Comando: make repro-netlink  (scripts/repro.sh netlink-newaddr)
+Kernel: asterinas 8c3943b + patches 0001, 0002, 0003
+
+Traza temporal previa al arreglo (kernel instrumentado):
+  RINUX_TRACE skipped_invalid local_port=7 err_hdr_pid=0 err_hdr_seq=1796906520
+  RINUX_TRACE report_error      dst_port=7     err_hdr_pid=0
+  RINUX_TRACE unicast OK        dst_port=7 len=36    <- el ACK se encolaba, con pid 0
+  ip_add_rc=143 (128+SIGTERM del timeout de 5 s): busybox esperaba para siempre
+
+Tras el arreglo:
+  ip_add_rc=2        (10.0.2.15 con EXCL: EEXIST, inmediato, sin timeout)
+  ip_add16_rc=0      (10.0.2.16 anadida)
+  inet 10.0.2.16/24 brd 10.0.2.255 scope global eth0   (ip addr show)
+  ip_show_rc=0
+  REPRO_SURVIVED
+
+Log completo: tests/artifacts/repro-netlink-newaddr.log (no versionado).

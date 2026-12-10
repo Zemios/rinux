@@ -24,7 +24,7 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 
 - [x] `[TEST]` Enlazado dinámico glibc validado (true, echo, dash, python3) — `scripts/dynlink.sh`.
 - [x] [TEST] git --version en Rinux -> git 2.53.0, rc=0.
-- [ ] [NET] H-13: responder a netlink RTM_NEWADDR (sin esto, ip y systemd-networkd no sirven).
+- [x] [NET] H-13: netlink RTM_NEWADDR responde (pid correcto + handler IPv4). Ver patches/0003.
 - [ ] [NET] H-14: virtio-net legacy (I/O BAR is not supported).
 - [ ] [NET] Handshake TCP extremo a extremo (http.server arranca; el host recibe reset).
 - [ ] `[TEST]` Ejecutar LTP (subconjunto) contra la base elegida y publicar tasa de éxito.

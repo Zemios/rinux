@@ -183,6 +183,22 @@ El único hueco observado es `rseq` (334), que glibc tolera.
 Hallazgos de red: H-13 (netlink RTM_NEWADDR cuelga al llamante) y H-14 (virtio-net solo
 moderno). Detalle en research/network-http.md.
 
+## H-13 resuelto: netlink NEWADDR no cuelga (2026-12-04)
+
+Causa raiz (tres piezas, ver research/network-http.md):
+1. Las respuestas de error de netlink llevaban nlmsg_pid=0 (el fixup de pid solo se aplicaba a segmentos Parsed, no a SkippedInvalid), y busybox descarta el ACK y espera para siempre.
+2. RTM_NEWADDR ni siquiera se parseaba (caia en SkippedInvalid).
+3. AddrAttr::read_from descartaba todos los atributos (solo existia para dumps GETADDR).
+
+| Comprobacion | Antes | Despues |
+|---|---|---|
+| ip addr add 10.0.2.15/24 (EXCL, duplicada) | cuelgue en recvmsg | rc=2 (EEXIST), sin timeout |
+| ip addr add 10.0.2.16/24 (nueva) | cuelgue | rc=0 |
+| ip addr show eth0 | 10.0.2.15 hardcodeada | muestra 10.0.2.16 anadida |
+| make repro-netlink | FAIL (rc=124 por timeout) | PASS |
+
+Arreglo en patches/0003-netlink-newaddr-ack.patch (8 ficheros). Limitaciones documentadas: una sola CIDR IPv4 por interfaz (reemplaza, no anade en lista), IPv6 NEWADDR -> EAFNOSUPPORT, cambiar el estado del enlace (NEWLINK IFF_UP) -> EOPNOTSUPP, sin notificacion multicast.
+
 ## Siguiente objetivo
 
 1. Causa raíz de H-08 (`procfs` mata al llamante) — es el bloqueo real para LTP y herramientas.

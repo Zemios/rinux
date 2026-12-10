@@ -58,3 +58,38 @@ bash scripts/net-http.sh
 ```
 
 Salida esperada hoy: `RESULTADO: FAIL» con `HTTP_SERVER_UP» presente y `curl_rc=56».
+
+---
+
+## Actualizacion 2026-12-04: H-13 resuelto (patches/0003)
+
+La hipotesis inicial (el kernel no responde a RTM_NEWADDR) era incompleta. Habia tres piezas:
+
+1. **ACK con pid=0**: la rama SkippedInvalid de try_send no aplicaba el fixup de pid que si recibian los segmentos Parsed. El kernel encolaba el NLMSG_ERROR correctamente (verificado con traza temporal: unicast OK dst_port=7 len=36) pero con nlmsg_pid=0, y busybox lo descartaba y esperaba para siempre.
+2. **NEWADDR no parseado**: RtnlSegment::read_from solo aceptaba GETLINK/GETADDR.
+3. **Atributos descartados**: AddrAttr::read_from devolvia SkippedUnsupported para todo (solo existia para dumps GETADDR), asi que IFA_LOCAL ni siquiera se leia.
+
+Arreglo (8 ficheros, patches/0003-netlink-newaddr-ack.patch):
+- report_error y las respuestas de exito fijan hdr.pid = dst_port siempre.
+- read_from acepta NEWLINK y NEWADDR como segmentos Parsed.
+- AddrAttr::read_from parsea ADDRESS/LOCAL (v4 y v6), BROADCAST, LABEL y PROTO.
+- Nuevo do_new_addr IPv4 en route/kernel/addr.rs (EXCL -> EEXIST; sin direccion -> EINVAL; interfaz inexistente -> ENODEV) y do_new_link minimo en link.rs.
+- Nuevo setter set_ipv4_cidr en aster-bigtcp (dyn Iface -> IfaceCommon -> PollableIface -> smoltcp update_ip_addrs).
+
+Validacion (tests/kernel/netlink-newaddr, make repro-netlink):
+
+| Caso | Antes | Despues |
+|---|---|---|
+| ip addr add 10.0.2.15/24 (EXCL, ya existe) | cuelgue (timeout rc=124) | rc=2 EEXIST inmediato |
+| ip addr add 10.0.2.16/24 (nueva) | cuelgue | rc=0 |
+| ip addr show eth0 | 10.0.2.15 (hardcodeada) | inet 10.0.2.16/24 brd 10.0.2.255 |
+| make repro-procfs | PASS | PASS (sin regresion) |
+
+Limitaciones conocidas y declaradas:
+- Una sola CIDR IPv4 por interfaz: NEWADDR reemplaza la anterior (FIXME preexistente de aster-bigtcp sobre el modelo single-CIDR). No hay lista multiple todavia.
+- IPv6 en NEWADDR -> EAFNOSUPPORT.
+- Cambiar IFF_UP con NEWLINK -> EOPNOTSUPP (los flags de interfaz son inmutables hoy).
+- Sin notificacion multicast RTM_NEWADDR a grupos.
+- RTM_NEWROUTE sigue sin implementar (la ruta por defecto de smoltcp viene de la creacion de la interfaz, no de netlink).
+
+El handshake TCP del http.server sigue fallando (curl 56): es el siguiente objetivo, separado de H-13.

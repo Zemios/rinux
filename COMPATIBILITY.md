@@ -79,7 +79,7 @@ críticas sin protección y corrompiera memoria de forma sutil. Requiere hooks d
 | virtio-net (moderno) | PROB | eth0 con MAC 52:54:00:12:34:56 |
 | virtio-net (legacy / I/O BAR) | **BLOQ** | "virtio: I/O BAR is not supported" (H-14) |
 | IP por ioctl (ifconfig) | PROB | inet addr:10.0.2.15 |
-| IP por netlink (ip addr add) | **BLOQ** | el proceso se cuelga en recvmsg (H-13) |
+| IP por netlink (ip addr add) | **VAL** | sin cuelgue; duplicada EXCL -> EEXIST; IP nueva listada (2026-12-04) |
 | ruta por defecto (route add) | **FALLA** | rc=1 |
 | TCP extremo a extremo | **FALLA** | curl_rc=56, el servidor no registra la petición |
 

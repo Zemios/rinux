@@ -1,0 +1,453 @@
+diff --git a/kernel/core/src/net/socket/netlink/route/kernel/addr.rs b/kernel/core/src/net/socket/netlink/route/kernel/addr.rs
+index 0ed4ba5..8508225 100644
+--- a/kernel/core/src/net/socket/netlink/route/kernel/addr.rs
++++ b/kernel/core/src/net/socket/netlink/route/kernel/addr.rs
+@@ -3,16 +3,22 @@
+ //! Handle address-related requests.
+ 
+ use alloc::borrow::ToOwned;
+-use core::{net::IpAddr, num::NonZeroU32};
++use core::{
++    net::{IpAddr, Ipv4Addr},
++    num::NonZeroU32,
++};
+ 
+-use aster_bigtcp::{iface::InterfaceFlags, wire::IpCidr};
++use aster_bigtcp::{
++    iface::InterfaceFlags,
++    wire::{IpCidr, Ipv4Cidr},
++};
+ 
+ use super::util::{self, ResponseMode};
+ use crate::{
+     net::{
+         iface::{Iface, iter_all_ifaces},
+         socket::netlink::{
+-            message::{CMsgSegHdr, CSegmentType, GetRequestFlags, SegHdrCommonFlags},
++            message::{CMsgSegHdr, CSegmentType, ErrorSegment, GetRequestFlags, SegHdrCommonFlags},
+             route::message::{
+                 AddrAttr, AddrAttrClass, AddrMessageFlags, AddrProtocol, AddrSegment, CIfaddrMsg,
+                 RtScope, RtnlSegment,
+@@ -79,6 +85,96 @@ pub(super) fn do_get_addr(
+     Ok(response_segments)
+ }
+ 
++/// Handles a `RTM_NEWADDR` request for an IPv4 address.
++///
++/// Linux semantics implemented here (subset):
++/// - the address comes from `IFA_LOCAL`, falling back to `IFA_ADDRESS`;
++/// - `NLM_F_EXCL` with an already-existing address fails with `EEXIST`;
++/// - on success the reply is an ACK (`NLMSG_ERROR` with error 0), as Linux sends
++///   for NEWADDR when the request includes the ACK flag (busybox/ip always does).
++///
++/// Limitations (documented, not hidden):
++/// - IPv4 only; IPv6 addresses fail with `EAFNOSUPPORT`.
++/// - The iface model keeps a single IPv4 CIDR (see the FIXME in aster-bigtcp), so
++///   adding an address replaces the previous IPv4 CIDR instead of appending.
++pub(super) fn do_new_addr(request_segment: &AddrSegment) -> Result<Vec<RtnlSegment>> {
++    let body = request_segment.body();
++    let header = request_segment.header();
++
++    if body.family == CSocketAddrFamily::AF_INET6 as u8 {
++        return Err(errno!(EAFNOSUPPORT, "only IPv4 addresses are supported"));
++    }
++    if body.family != CSocketAddrFamily::AF_INET as u8
++        && body.family != CSocketAddrFamily::AF_UNSPEC as u8
++    {
++        return Err(errno!(EAFNOSUPPORT, "unsupported address family"));
++    }
++    if body.prefix_len > 32 {
++        return Err(errno!(EINVAL, "invalid IPv4 prefix length"));
++    }
++
++    let mut local_ipv4: Option<Ipv4Addr> = None;
++    let mut address_ipv4: Option<Ipv4Addr> = None;
++    let mut label: Option<CString> = None;
++    for attr in request_segment.attrs() {
++        match attr {
++            AddrAttr::Local(IpAddr::V4(addr)) => local_ipv4 = Some(*addr),
++            AddrAttr::Address(IpAddr::V4(addr)) => address_ipv4 = Some(*addr),
++            AddrAttr::Local(_) | AddrAttr::Address(_) => {
++                return Err(errno!(EAFNOSUPPORT, "only IPv4 addresses are supported"));
++            }
++            AddrAttr::Label(name) => label = Some(name.clone()),
++            _ => {}
++        }
++    }
++    let address = local_ipv4
++        .or(address_ipv4)
++        .ok_or_else(|| errno!(EINVAL, "NEWADDR without a local IPv4 address"))?;
++
++    let iface = iter_all_ifaces()
++        .find(|iface| {
++            if body.index != 0 {
++                iface.index() == body.index
++            } else if let Some(label) = &label {
++                iface.name().as_cstr() == label.as_c_str()
++            } else {
++                false
++            }
++        })
++        .ok_or_else(|| errno!(ENODEV, "the interface does not exist"))?;
++
++    let prefix_len = if body.prefix_len == 0 {
++        32
++    } else {
++        body.prefix_len
++    };
++    let octets = address.octets();
++    let cidr = Ipv4Cidr::new(
++        aster_bigtcp::wire::Ipv4Address::new(octets[0], octets[1], octets[2], octets[3]),
++        prefix_len,
++    );
++
++    const NLM_F_EXCL: u16 = 0x0200;
++    if iface.ipv4_cidr() == Some(cidr) {
++        if header.flags & NLM_F_EXCL != 0 {
++            return Err(errno!(EEXIST, "address already exists"));
++        }
++        return Ok(ack_new_addr(header));
++    }
++
++    if !iface.set_ipv4_cidr(cidr) {
++        return Err(errno!(ENOSPC, "could not install the IPv4 CIDR"));
++    }
++    Ok(ack_new_addr(header))
++}
++
++fn ack_new_addr(request_header: &CMsgSegHdr) -> Vec<RtnlSegment> {
++    vec![RtnlSegment::Error(ErrorSegment::new_from_request(
++        request_header,
++        None,
++    ))]
++}
++
+ fn validate_getaddr_request(request_segment: &AddrSegment, strict_check: bool) -> Result<()> {
+     if !strict_check {
+         return Ok(());
+diff --git a/kernel/core/src/net/socket/netlink/route/kernel/link.rs b/kernel/core/src/net/socket/netlink/route/kernel/link.rs
+index f393f6b..bf65b35 100644
+--- a/kernel/core/src/net/socket/netlink/route/kernel/link.rs
++++ b/kernel/core/src/net/socket/netlink/route/kernel/link.rs
+@@ -9,7 +9,7 @@ use crate::{
+     net::{
+         iface::{DEFAULT_TX_QUEUE_LEN, Iface, iter_all_ifaces},
+         socket::netlink::{
+-            message::{CMsgSegHdr, CSegmentType, GetRequestFlags, SegHdrCommonFlags},
++            message::{CMsgSegHdr, CSegmentType, ErrorSegment, GetRequestFlags, SegHdrCommonFlags},
+             route::message::{CIfinfoMsg, LinkAttr, LinkAttrClass, LinkSegment, RtnlSegment},
+         },
+     },
+@@ -57,6 +57,40 @@ pub(super) fn do_get_link(
+     Ok(response_segments)
+ }
+ 
++/// Handles a `RTM_NEWLINK` request.
++///
++/// Supported subset: requests that do not change the link state (or that ask for
++/// the state the interface is already in) succeed with an ACK. Actually changing
++/// the IFF_UP flag is not supported yet because interface flags in aster-bigtcp
++/// are immutable; that fails with `EOPNOTSUPP` instead of silently pretending to
++/// work, and is recorded as a TODO rather than hidden.
++pub(super) fn do_new_link(request_segment: &LinkSegment) -> Result<Vec<RtnlSegment>> {
++    let body = request_segment.body();
++    let header = request_segment.header();
++
++    let iface = iter_all_ifaces()
++        .find(|iface| iface.index() == body.index)
++        .ok_or_else(|| errno!(ENODEV, "the interface does not exist"))?;
++
++    const IFF_UP: u32 = 0x1;
++    if body.change & IFF_UP != 0 {
++        let want_up = body.flags & IFF_UP != 0;
++        let is_up = iface
++            .flags()
++            .contains(aster_bigtcp::iface::InterfaceFlags::UP);
++        if want_up != is_up {
++            return Err(errno!(
++                EOPNOTSUPP,
++                "changing the link state is not supported yet"
++            ));
++        }
++    }
++
++    Ok(vec![RtnlSegment::Error(ErrorSegment::new_from_request(
++        header, None,
++    ))])
++}
++
+ enum FilterBy<'a> {
+     Index(u32),
+     Name(&'a CStr),
+diff --git a/kernel/core/src/net/socket/netlink/route/kernel/mod.rs b/kernel/core/src/net/socket/netlink/route/kernel/mod.rs
+index 4f5bda2..c879a09 100644
+--- a/kernel/core/src/net/socket/netlink/route/kernel/mod.rs
++++ b/kernel/core/src/net/socket/netlink/route/kernel/mod.rs
+@@ -47,6 +47,8 @@ impl NetlinkRouteKernelSocket {
+             RtnlSegment::GetAddr(request_segment) => {
+                 addr::do_get_addr(request_segment, strict_check)
+             }
++            RtnlSegment::NewLink(request_segment) => link::do_new_link(request_segment),
++            RtnlSegment::NewAddr(request_segment) => addr::do_new_addr(request_segment),
+             _ => Err(errno!(
+                 EOPNOTSUPP,
+                 "the netlink route request is not supported",
+@@ -72,6 +74,12 @@ impl NetlinkRouteKernelSocket {
+         // in a separate message.
+         // We follow the legacy Linux behavior here because it is simpler.
+         // Reference: <https://elixir.bootlin.com/linux/v7.1/source/net/core/rtnetlink.c#L6870>.
++        // Address every reply segment to the recipient port ID, for the same
++        // reason as in report_error: the request header pid may be 0.
++        for segment in response_segments.iter_mut() {
++            segment.header_mut().pid = dst_port;
++        }
++
+         let done_segments = if matches!(response_segments.last(), Some(RtnlSegment::Done(_))) {
+             response_segments.split_off(response_segments.len() - 1)
+         } else {
+@@ -95,6 +103,11 @@ impl NetlinkRouteKernelSocket {
+     // For example, Linux reports validation failures in strict dump requests this way.
+     // Adjust this API and its callers to support both response types.
+     pub(super) fn report_error(&self, err_segment: ErrorSegment, dst_port: PortNum) {
++        // The reply must be addressed to the recipient's port ID. The request header
++        // may carry pid 0 (unspecified), which userspace filters on when matching
++        // the ACK to its request; replying with pid 0 makes it wait forever.
++        let mut err_segment = err_segment;
++        err_segment.header_mut().pid = dst_port;
+         let response = RtnlMessage::new(vec![RtnlSegment::Error(err_segment)]);
+ 
+         debug!("netlink route error: {:?}", response);
+diff --git a/kernel/core/src/net/socket/netlink/route/message/attr/addr.rs b/kernel/core/src/net/socket/netlink/route/message/attr/addr.rs
+index 2027697..719453d 100644
+--- a/kernel/core/src/net/socket/netlink/route/message/attr/addr.rs
++++ b/kernel/core/src/net/socket/netlink/route/message/attr/addr.rs
+@@ -2,7 +2,7 @@
+ 
+ #![short_vis_path::add(route)]
+ 
+-use core::net::{IpAddr, Ipv4Addr};
++use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+ 
+ use zerocopy::Immutable;
+ 
+@@ -44,15 +44,12 @@ pub(in route) enum AddrAttrClass {
+ #[derive(Clone, Copy, Debug, Immutable, IntoBytes)]
+ pub(crate) enum AddrProtocol {
+     /// An unspecified address source.
+-    #[expect(dead_code)]
+     Unspecified = 0,
+     /// A loopback address configured by the kernel.
+     KernelLoopback = 1,
+     /// An address configured by the kernel from a Router Advertisement.
+-    #[expect(dead_code)]
+     KernelRouterAdvertisement = 2,
+     /// A link-local address configured by the kernel.
+-    #[expect(dead_code)]
+     KernelLinkLocal = 3,
+ }
+ 
+@@ -100,34 +97,112 @@ impl Attribute for AddrAttr {
+         Self: Sized,
+     {
+         let payload_len = header.payload_len();
+-        reader.skip_some(payload_len);
+-
+-        // We currently support only GETADDR dump requests.
+-        // Attributes are ignored unless strict checking is enabled,
+-        // but we still need to inspect them to reject malformed or unsupported attributes
+-        // when strict checking is enabled.
+-        // TODO: Parse and validate the remaining attributes.
+ 
+         let Ok(class) = AddrAttrClass::try_from(header.type_()) else {
+             // Unknown attributes should be ignored.
+             // Reference: <https://docs.kernel.org/userspace-api/netlink/intro.html#unknown-attributes>.
++            reader.skip_some(payload_len);
+             return Ok(ContinueAttrRead::SkippedUnsupported);
+         };
+ 
+         match (class, payload_len) {
++            (AddrAttrClass::ADDRESS | AddrAttrClass::LOCAL, 4) => {
++                let mut bytes = [0u8; 4];
++                let mut writer = VmWriter::from(&mut bytes[..]);
++                reader.read(&mut writer)?;
++                let addr = IpAddr::V4(Ipv4Addr::from(bytes));
++                Ok(ContinueAttrRead::Parsed(
++                    if class == AddrAttrClass::ADDRESS {
++                        AddrAttr::Address(addr)
++                    } else {
++                        AddrAttr::Local(addr)
++                    },
++                ))
++            }
++            (AddrAttrClass::ADDRESS | AddrAttrClass::LOCAL, 16) => {
++                let mut bytes = [0u8; 16];
++                let mut writer = VmWriter::from(&mut bytes[..]);
++                reader.read(&mut writer)?;
++                let addr = IpAddr::V6(Ipv6Addr::from(bytes));
++                Ok(ContinueAttrRead::Parsed(
++                    if class == AddrAttrClass::ADDRESS {
++                        AddrAttr::Address(addr)
++                    } else {
++                        AddrAttr::Local(addr)
++                    },
++                ))
++            }
++            (AddrAttrClass::BROADCAST, 4) => {
++                let mut bytes = [0u8; 4];
++                let mut writer = VmWriter::from(&mut bytes[..]);
++                reader.read(&mut writer)?;
++                Ok(ContinueAttrRead::Parsed(AddrAttr::Broadcast(
++                    Ipv4Addr::from(bytes),
++                )))
++            }
++            (AddrAttrClass::LABEL, 1..=32) => {
++                let mut bytes = Vec::new();
++                bytes.resize(payload_len, 0);
++                let mut writer = VmWriter::from(&mut bytes[..]);
++                reader.read(&mut writer)?;
++                if !bytes.contains(&0) {
++                    return Ok(ContinueAttrRead::SkippedInvalid(errno!(
++                        ERANGE,
++                        "the address attribute is invalid",
++                    )));
++                }
++                while bytes.last() == Some(&0) {
++                    bytes.pop();
++                }
++                match CString::new(bytes) {
++                    Ok(name) => Ok(ContinueAttrRead::Parsed(AddrAttr::Label(name))),
++                    Err(_) => Ok(ContinueAttrRead::SkippedInvalid(errno!(
++                        ERANGE,
++                        "the address attribute is invalid",
++                    ))),
++                }
++            }
++            (AddrAttrClass::PROTO, 1) => {
++                let value = reader.read_val_opt::<u8>()?.unwrap();
++                let protocol = match value {
++                    0 => AddrProtocol::Unspecified,
++                    1 => AddrProtocol::KernelLoopback,
++                    2 => AddrProtocol::KernelRouterAdvertisement,
++                    3 => AddrProtocol::KernelLinkLocal,
++                    _ => return Ok(ContinueAttrRead::SkippedUnsupported),
++                };
++                Ok(ContinueAttrRead::Parsed(AddrAttr::Protocol(protocol)))
++            }
++            (
++                AddrAttrClass::ADDRESS
++                | AddrAttrClass::LOCAL
++                | AddrAttrClass::BROADCAST
++                | AddrAttrClass::LABEL,
++                _,
++            ) => {
++                warn!("address attribute {:?} contains invalid payload", class);
++                reader.skip_some(payload_len);
++                Ok(ContinueAttrRead::SkippedInvalid(errno!(
++                    ERANGE,
++                    "the address attribute is invalid",
++                )))
++            }
+             (AddrAttrClass::TARGET_NETNSID, 4) => {
++                reader.skip_some(payload_len);
+                 // TODO: Parse the network namespace ID once we support network namespaces.
+                 Ok(ContinueAttrRead::SkippedUnsupported)
+             }
+             (AddrAttrClass::TARGET_NETNSID, _) => {
+-                warn!("address attribute `{:?}` contains invalid payload", class);
++                warn!("address attribute {:?} contains invalid payload", class);
++                reader.skip_some(payload_len);
+                 Ok(ContinueAttrRead::SkippedInvalid(errno!(
+                     ERANGE,
+                     "the address attribute is invalid",
+                 )))
+             }
+             _ => {
+-                warn!("address attribute `{:?}` is not supported", class);
++                warn!("address attribute {:?} is not supported", class);
++                reader.skip_some(payload_len);
+                 Ok(ContinueAttrRead::SkippedUnsupported)
+             }
+         }
+diff --git a/kernel/core/src/net/socket/netlink/route/message/segment/mod.rs b/kernel/core/src/net/socket/netlink/route/message/segment/mod.rs
+index 72d8c2e..591549a 100644
+--- a/kernel/core/src/net/socket/netlink/route/message/segment/mod.rs
++++ b/kernel/core/src/net/socket/netlink/route/message/segment/mod.rs
+@@ -100,6 +100,12 @@ impl ProtocolSegment for RtnlSegment {
+             Ok(CSegmentType::GETADDR) => {
+                 AddrSegment::read_from(&header, reader, strict_check)?.map(RtnlSegment::GetAddr)
+             }
++            Ok(CSegmentType::NEWLINK) => {
++                LinkSegment::read_from(&header, reader, strict_check)?.map(RtnlSegment::NewLink)
++            }
++            Ok(CSegmentType::NEWADDR) => {
++                AddrSegment::read_from(&header, reader, strict_check)?.map(RtnlSegment::NewAddr)
++            }
+             _ => {
+                 let payload_len = header.calc_payload_len_with_padding(reader)?;
+                 reader.skip_some(payload_len);
+diff --git a/kernel/libs/aster-bigtcp/src/iface/common.rs b/kernel/libs/aster-bigtcp/src/iface/common.rs
+index 7930737..9cb7e96 100644
+--- a/kernel/libs/aster-bigtcp/src/iface/common.rs
++++ b/kernel/libs/aster-bigtcp/src/iface/common.rs
+@@ -148,6 +148,10 @@ impl<E: Ext> IfaceCommon<E> {
+         self.interface.lock().ipv6_cidr()
+     }
+ 
++    pub(super) fn set_ipv4_cidr(&self, cidr: Ipv4Cidr) -> bool {
++        self.interface.lock().set_ipv4_cidr(cidr)
++    }
++
+     pub(super) fn routes(&self) -> Vec<Route> {
+         self.interface.lock().routes()
+     }
+diff --git a/kernel/libs/aster-bigtcp/src/iface/iface.rs b/kernel/libs/aster-bigtcp/src/iface/iface.rs
+index 8787f0a..3708660 100644
+--- a/kernel/libs/aster-bigtcp/src/iface/iface.rs
++++ b/kernel/libs/aster-bigtcp/src/iface/iface.rs
+@@ -93,6 +93,14 @@ impl<E: Ext> dyn Iface<E> {
+         self.common().ipv6_cidr()
+     }
+ 
++    /// Replaces the IPv4 CIDR of the iface.
++    ///
++    /// Returns `false` if the new CIDR could not be installed (e.g. the smoltcp
++    /// address list is full). See the FIXME above about the single-CIDR model.
++    pub fn set_ipv4_cidr(&self, cidr: Ipv4Cidr) -> bool {
++        self.common().set_ipv4_cidr(cidr)
++    }
++
+     /// Gets the IPv4 broadcast address of the iface, if any.
+     ///
+     /// IPv6 does not define broadcast addresses and uses multicast instead.
+diff --git a/kernel/libs/aster-bigtcp/src/iface/poll_iface.rs b/kernel/libs/aster-bigtcp/src/iface/poll_iface.rs
+index 5c9c197..6f7f29d 100644
+--- a/kernel/libs/aster-bigtcp/src/iface/poll_iface.rs
++++ b/kernel/libs/aster-bigtcp/src/iface/poll_iface.rs
+@@ -47,6 +47,27 @@ impl<E: Ext> PollableIface<E> {
+         })
+     }
+ 
++    /// Replaces the IPv4 CIDR of this interface.
++    ///
++    /// Note: Asterinas currently models a single IPv4 CIDR per interface (see the
++    /// FIXME on the address accessors in iface.rs), so any existing IPv4 CIDR is
++    /// removed first. IPv6 CIDRs are left untouched.
++    pub(super) fn set_ipv4_cidr(&mut self, cidr: smoltcp::wire::Ipv4Cidr) -> bool {
++        let mut pushed = true;
++        self.interface.update_ip_addrs(|ip_addrs| {
++            let mut index = 0;
++            while index < ip_addrs.len() {
++                if matches!(ip_addrs[index], smoltcp::wire::IpCidr::Ipv4(_)) {
++                    ip_addrs.remove(index);
++                } else {
++                    index += 1;
++                }
++            }
++            pushed = ip_addrs.push(smoltcp::wire::IpCidr::Ipv4(cidr)).is_ok();
++        });
++        pushed
++    }
++
+     pub(super) fn ipv6_cidr(&self) -> Option<smoltcp::wire::Ipv6Cidr> {
+         self.interface.ip_addrs().iter().find_map(|cidr| {
+             if let smoltcp::wire::IpCidr::Ipv6(ipv6_cidr) = cidr {

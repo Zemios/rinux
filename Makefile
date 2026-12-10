@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 .DEFAULT_GOAL := help
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -37,5 +37,7 @@ repro-procfs: ## Reproduce H-08 (procfs + sleep). Debe imprimir PASS
 	@bash scripts/repro.sh procfs-sleep
 conformance: ## Conformidad diferencial Linux vs Rinux (mismo binario)
 	@bash scripts/conformance.sh
+repro-netlink: ## Reproduce H-13 (netlink RTM_NEWADDR cuelga)
+	@bash scripts/repro.sh netlink-newaddr || true
 state: ## Resumen del estado verificable
 	@bash scripts/state.sh

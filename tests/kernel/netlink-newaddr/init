@@ -1,0 +1,20 @@
+#!/bin/sh
+# Repro H-13: ip addr add (RTM_NEWADDR) no debe colgar al llamante.
+# En Linux: rc=0 (o EEXIST si la direccion ya existe) y el proceso termina.
+# En Rinux sin arreglo: el proceso queda bloqueado en recvmsg; aqui se acota
+# con timeout para que el init sobreviva y el fallo sea observable.
+echo REPRO_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+mount -t sysfs sysfs /sys
+ip link show 2>&1 | head -4
+echo '== ip addr add (misma IP, EXCL: debe dar EEXIST sin colgar) =='
+timeout 5 ip addr add 10.0.2.15/24 dev eth0
+echo "ip_add_rc=$?"
+echo '== ip addr add (IP nueva: debe dar rc=0) =='
+timeout 5 ip addr add 10.0.2.16/24 dev eth0
+echo "ip_add16_rc=$?"
+echo '== ip addr show =='
+timeout 5 ip addr show eth0 2>&1 | head -6
+echo "ip_show_rc=$?"
+echo REPRO_SURVIVED

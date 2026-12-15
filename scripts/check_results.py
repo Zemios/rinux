@@ -1,0 +1,79 @@
+"""Validate complete host probes and guest serial transcripts (stdlib only)."""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+CASES = Path(__file__).resolve().parents[1] / "tests/conformance/cases.txt"
+ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+PROTOCOL = ("GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REPRO_", "DYN_", "NET_")
+# Only protocol records are compared: QEMU also logs firmware and kernel messages.
+EXPECTED = {
+    "procfs-sleep": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_SURVIVED"),
+    "proc-self-exe": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_EXE_OK", "REPRO_SURVIVED"),
+    "netlink-newaddr": (
+        "REPRO_START", "REPRO_DUPLICATE=EEXIST", "REPRO_ADD_RC=0",
+        "REPRO_SHOW_RC=0", "REPRO_ADDRESS_OK", "REPRO_SURVIVED",
+    ),
+    "dynamic-glibc": (
+        "DYN_START", "DYN_TRUE_OK", "DYN_ECHO_OK", "DYN_DASH_OK",
+        "DYN_GIT_OK", "DYN_PYTHON_OK", "DYN_END",
+    ),
+    "net-http": (
+        "NET_START", "NET_IFCONFIG_OK", "NET_LOOPBACK_OK", "NET_SERVER_UP",
+        "NET_SERVED=2", "NET_END",
+    ),
+}
+
+
+def manifest(path=CASES):
+    cases = path.read_text(encoding="ascii").splitlines()
+    if (len(cases) < 20 or len(set(cases)) != len(cases)
+            or not all(re.fullmatch(r"[a-z0-9_]+", name) for name in cases)):
+        raise ValueError("invalid or incomplete case manifest")
+    return cases
+
+
+def validate(text, suite):
+    host = suite == "reference"
+    if suite in ("reference", "conformance"):
+        cases = manifest()
+        expected = ["CONFORMANCE_START", *(f"TEST {name} PASS" for name in cases),
+                    f"RESULT pass={len(cases)} fail=0 skip=0", "CONFORMANCE_END"]
+        if not host:
+            expected = ["GUEST_START", *expected, "GUEST_EXIT=0"]
+    else:
+        expected = list(EXPECTED[suite])
+
+    # Require a full last line; a partial write of GUEST_EXIT=01 must not pass.
+    records = []
+    for line in ANSI.sub("", text).splitlines(keepends=True):
+        value = line.rstrip("\r\n")
+        if host or value.startswith(PROTOCOL):
+            if not line.endswith("\n"):
+                raise ValueError(f"{suite}: truncated record {value!r}")
+            records.append(value)
+    for index, (actual, wanted) in enumerate(zip(records, expected), start=1):
+        if actual != wanted:
+            raise ValueError(f"{suite} record {index}: expected {wanted!r}, got {actual!r}")
+    if len(records) != len(expected):
+        raise ValueError(f"{suite}: expected {len(expected)} records, got {len(records)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("suite", choices=["reference", "conformance", *EXPECTED])
+    parser.add_argument("log", type=Path)
+    args = parser.parse_args()
+    try:
+        # Keep CRLF intact; decoding errors outside guest records are not results.
+        validate(args.log.read_bytes().decode("utf-8", errors="replace"), args.suite)
+    except (OSError, ValueError) as error:
+        print(f"FAIL: {error}", file=sys.stderr)
+        return 1
+    print(f"PASS: {args.suite} transcript")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

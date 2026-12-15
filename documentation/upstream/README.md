@@ -1,14 +1,27 @@
-# Propuestas upstream para asterinas/asterinas
-| 4. bind INADDR_ANY (H-15) | `patches/0004` | si (HTTP E2E con bind 0.0.0.0) | **si** — [#4461](https://github.com/asterinas/asterinas/pull/4461) - OPEN - MERGEABLE |
+# Parches propuestos a Asterinas
 
-Dos bugs reales encontrados al integrar Rinux, con reproducción mínima y parche validado. Cada uno
-va como PR independiente (no comparten código).
+Consulta de solo lectura el 16 de diciembre de 2026 (Europe/Madrid). Los cuatro
+PR figuraban **abiertos y sin fusionar**. El estado puede cambiar; cada enlace
+lleva al PR original. La base sigue fijada en
+[`8c3943b`](../../kernel/base.lock) y conserva los cuatro parches en orden.
+No hay que reenviarlos.
 
-Base de referencia: `8c3943b217c97c05123b1af301f660cfa380e557` (2026-11-26).
+| Parche local | PR | Cabeza consultada | Alcance que se contrasta en Rinux |
+|---|---|---|---|
+| [0001](../../patches/0001-component-path.patch) | [#4365](https://github.com/asterinas/asterinas/pull/4365) | `15408e5` | Rutas con más de un segmento `src/` |
+| [0002](../../patches/0002-proc-exe-interpreter.patch) | [#4364](https://github.com/asterinas/asterinas/pull/4364) | `638e388` | `make repro-exe` y `make repro-procfs` |
+| [0003](../../patches/0003-netlink-newaddr-ack.patch) | [#4460](https://github.com/asterinas/asterinas/pull/4460) | `c2b69aa` | `make repro-netlink`, duplicado con EEXIST y alta de la segunda IP |
+| [0004](../../patches/0004-wildcard-bind.patch) | [#4461](https://github.com/asterinas/asterinas/pull/4461) | `fe645ae` | `make net-http`, escucha IPv4 en `0.0.0.0` sobre una interfaz |
 
-> **Enviados el 2026-12-03** con autorización del propietario. Ver el estado al final del documento.
+En los PR de red se compararon las rutas y las líneas añadidas y eliminadas
+por fichero con el parche versionado, excluyendo metadatos y contexto del diff.
+Coincidieron los 8 ficheros de #4460 y los 3 de #4461. Esto no sustituye las
+[pruebas del invitado](../../tests/evidence/README.md) ni demuestra que
+el puerto comodín esté registrado en todas las interfaces.
 
----
+## Contexto histórico de las dos primeras propuestas
+
+Los siguientes textos describen la validación original del 3 de diciembre.
 
 ## PR 1 — `/proc/<pid>/exe` must report the interpreter for shebang scripts
 
@@ -47,21 +60,6 @@ Base de referencia: `8c3943b217c97c05123b1af301f660cfa380e557` (2026-11-26).
 > Tested: boots in QEMU (UEFI, KVM), 15/15 conformance checks against Linux, `readlink` returns
 > the interpreter.
 
-### Cómo enviarlo (requiere autorización)
-
-```bash
-gh repo fork asterinas/asterinas --clone=false
-git clone https://github.com/<usuario>/asterinas
-cd asterinas && git checkout -b fix/proc-exe-interpreter 8c3943b
-git apply /ruta/a/patches/0002-proc-exe-interpreter.patch
-git commit -am "procfs: report the interpreter in /proc/pid/exe for shebang scripts"
-git push origin fix/proc-exe-interpreter
-gh pr create --repo asterinas/asterinas --head <usuario>:fix/proc-exe-interpreter \
-  --title "procfs: report the interpreter in /proc/pid/exe for shebang scripts" --body-file body.md
-```
-
----
-
 ## PR 2 — component path parsing fails when the checkout path contains `src/`
 
 **Fichero del parche:** `patches/0001-component-path.patch`
@@ -89,19 +87,3 @@ gh pr create --repo asterinas/asterinas --head <usuario>:fix/proc-exe-interprete
 >
 > Reproduction: `git clone` into `~/src/asterinas`, build and boot; the kernel panics with
 > `NotIncludeAllComponent`. With the patch, the same checkout boots normally (A/B tested).
-
-### Cómo enviarlo
-
-Igual que el PR 1, con `git checkout -b fix/component-path` y el parche 0001.
-
----
-
-## Estado
-
-| PR | Parche | Validado en Rinux | Enviado |
-|---|---|---|---|
-| 1. `/proc/pid/exe` | `patches/0002` | sí (`readlink`, `make repro-procfs`, CI) | **sí** — [#4364](https://github.com/asterinas/asterinas/pull/4364) · OPEN · MERGEABLE |
-| 2. parser de componentes | `patches/0001` | sí (A/B en rutas con `src/`) | **sí** — [#4365](https://github.com/asterinas/asterinas/pull/4365) · OPEN · MERGEABLE |
-
-Ramas publicadas en el fork: `isma-is-dev/asterinas` → `fix/proc-exe-interpreter` (638e388),
-`fix/component-path` (15408e5).

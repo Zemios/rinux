@@ -1,6 +1,7 @@
 # Rinux — punto de entrada único de desarrollo (dentro de WSL2/ext4).
 SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:$(PATH)
+export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http
 
@@ -12,7 +13,7 @@ doctor: ## Verifica el entorno
 	@bash scripts/doctor.sh
 base: ## Muestra el estado de la base vendorizada y sus parches
 	@bash scripts/base.sh status
-build: ## Compila initramfs + kernel + ISO
+build: ## Compila initramfs + kernel (make image genera la ISO)
 	@bash scripts/run.sh build
 boot: ## Arranca en QEMU y exige el marcador correcto
 	@bash scripts/run.sh boot

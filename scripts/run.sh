@@ -4,9 +4,9 @@
 set -uo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
 
-# OJO (H-05): la ruta de la base NO puede contener "src/".
+# H-05: el parche 0001 corrige el tratamiento de rutas que contienen "src/".
 RINUX_BASE="${RINUX_BASE:-$HOME/asterinas}"
-RINUX_HOME="${RINUX_HOME:-$HOME/rinux}"
+export RINUX_HOME="${RINUX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 export VDSO_LIBRARY_DIR="${VDSO_LIBRARY_DIR:-$HOME/linux_vdso}"
 
 ART="$RINUX_HOME/build"
@@ -22,7 +22,11 @@ die() { echo "FALLO: $*" >&2; exit 1; }
 build_initramfs() { bash "$RINUX_HOME/scripts/build-initramfs.sh" "$INITRD" || die "initramfs"; }
 
 build_kernel() {
-  ( cd "$RINUX_BASE/kernel" && cargo osdk build ) || die "compilación del kernel"
+  local -a args=()
+  if [[ -n ${RINUX_GRUB_DIR:-} ]]; then
+    args+=(--grub-mkrescue "$RINUX_HOME/scripts/grub-uefi.sh")
+  fi
+  ( cd "$RINUX_BASE/kernel" && cargo osdk build "${args[@]}" ) || die "compilación del kernel"
   [ -f "$ELF_SRC" ] || die "no se generó $ELF_SRC"
   mkdir -p "$ART"
   cp -f "$ELF_SRC" "$KERNEL" || die "copiar kernel"

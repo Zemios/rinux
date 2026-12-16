@@ -64,7 +64,7 @@ if [[ -x $BUSYBOX ]] && LC_ALL=C file -Lb "$BUSYBOX" | grep -Eq 'static(ally lin
   if [[ $profile != build ]]; then
     applets=$(LC_ALL=C "$BUSYBOX" --list)
     needed=(sh mount sleep cat readlink timeout ip ifconfig grep)
-    if [[ $profile == --extended ]]; then needed+=(chmod cmp dd ls mke2fs mv stat sync truncate umount); fi
+    if [[ $profile == --extended ]]; then needed+=(chmod cmp dd ls mkdir mke2fs mv stat sync truncate umount); fi
     for name in "${needed[@]}"; do
       grep -Fxq -- "$name" <<< "$applets" || bad "BusyBox applet $name"
     done

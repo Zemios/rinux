@@ -61,5 +61,18 @@ class StorageTests(unittest.TestCase):
                     validate("\n".join(bad) + "\nRINUX_PROBE_EXIT=0\n", suite)
 
 
+    def test_move_markers_belong_to_different_boots(self):
+        write = "DISK_MOVE_SAME_INODE"
+        read = "DISK_MOVE_PERSISTED"
+        for suite, marker, other in [("storage-write", write, read), ("storage-read", read, write)]:
+            records = EXPECTED[suite]
+            self.assertIn(marker, records)
+            for substitute in ("", other, "DISK_MOVE_COPIED"):
+                log = "\n".join(record if record != marker else substitute
+                                 for record in records if record != marker or substitute)
+                with self.subTest(suite=suite, substitute=substitute), self.assertRaises(ValueError):
+                    validate(log + "\nRINUX_PROBE_EXIT=0\n", suite)
+
+
 if __name__ == "__main__":
     unittest.main()

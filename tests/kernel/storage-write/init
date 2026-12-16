@@ -42,6 +42,24 @@ echo DISK_SHRUNK=49149
 truncate -c -s 65553 "$file"
 test "$(stat -c %s "$file")" = 65553
 echo DISK_EXTENDED=65553
+
+# Keep the source inode live across the move so a copy and unlink cannot
+# pass by recycling its number. The second VM checks the stored result.
+mkdir /mnt/inbox /mnt/archive
+src=/mnt/inbox/payload
+dst=/mnt/archive/payload
+cat /samples/4097 > "$src"
+chmod 604 "$src"
+inode=$(stat -c %i "$src")
+test "$inode" -gt 0
+exec 3< "$src"
+mv "$src" "$dst"
+test ! -e "$src"
+test ! -L "$src"
+test "$(stat -c '%i %s %a' "$dst")" = "$inode 4097 604"
+cmp /samples/4097 - <&3
+exec 3<&-
+echo DISK_MOVE_SAME_INODE
 sync
 echo DISK_WRITE_SYNCED
 umount /mnt

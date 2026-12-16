@@ -36,5 +36,15 @@ test -f /mnt/resized
 test "$(stat -c %s /mnt/resized)" = 65553
 cmp /expected-resize /mnt/resized
 echo DISK_ZERO_FILL_OK
+
+test -d /mnt/inbox
+test ! -e /mnt/inbox/payload
+test ! -L /mnt/inbox/payload
+dst=/mnt/archive/payload
+test -f "$dst"
+test ! -L "$dst"
+test "$(stat -c '%s %a' "$dst")" = '4097 604'
+cmp /samples/4097 "$dst"
+echo DISK_MOVE_PERSISTED
 umount /mnt
 echo DISK_READ_UNMOUNTED

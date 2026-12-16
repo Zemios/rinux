@@ -176,7 +176,7 @@ def prepare(suite, work, report, probe):
     if suite in STORAGE_CASES:
         (root / "mnt").mkdir()
         storage_fixtures(root, suite)
-        for applet in ("chmod", "cmp", "dd", "ls", "mv", "stat", "sync", "truncate", "umount"):
+        for applet in ("chmod", "cmp", "dd", "ls", "mkdir", "mv", "stat", "sync", "truncate", "umount"):
             (root / "bin" / applet).symlink_to("busybox")
     if suite == "ifconfig-addr":
         target = root / "ifconfig-probe"

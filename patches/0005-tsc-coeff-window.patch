@@ -1,0 +1,54 @@
+diff --git a/kernel/core/comps/time/src/tsc.rs b/kernel/core/comps/time/src/tsc.rs
+index 2a56dce..8032de6 100644
+--- a/kernel/core/comps/time/src/tsc.rs
++++ b/kernel/core/comps/time/src/tsc.rs
+@@ -2,6 +2,8 @@
+
+ //! This module provide a instance of `ClockSource` based on TSC.
+
++mod window;
++
+ use alloc::sync::Arc;
+ use core::sync::atomic::{AtomicU64, Ordering};
+
+@@ -19,8 +21,6 @@ use crate::{
+ /// An instance of the TSC clocksource.
+ pub(super) static CLOCK: Once<Arc<ClockSource>> = Once::new();
+
+-const MAX_DELAY_SECS: u64 = 100;
+-
+ /// Initializes the TSC clocksource module.
+ pub(super) fn init() {
+     init_clock();
+@@ -30,9 +30,10 @@ pub(super) fn init() {
+
+ fn init_clock() {
+     CLOCK.call_once(|| {
++        let freq = tsc_freq();
+         Arc::new(ClockSource::new(
+-            tsc_freq(),
+-            MAX_DELAY_SECS,
++            freq,
++            window::max_delay_secs(freq),
+             Arc::new(read_tsc),
+         ))
+     });
+diff --git a/kernel/core/comps/time/src/tsc/window.rs b/kernel/core/comps/time/src/tsc/window.rs
+new file mode 100644
+index 0000000..11943eb
+--- /dev/null
++++ b/kernel/core/comps/time/src/tsc/window.rs
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: MPL-2.0
++
++/// Keep the largest possible update gap within Coeff::new's cycle budget.
++/// This bounds multiplication; it does not change or validate the measured rate.
++pub(super) fn max_delay_secs(freq: u64) -> u64 {
++    const DEFAULT_SECS: u64 = 100;
++    const MAX_CYCLES: u64 = (1_u64 << 40) - 1;
++
++    // ClockSource stores its window in whole seconds. A rate outside this
++    // range cannot be represented, even with the shortest useful window.
++    assert!((1..=MAX_CYCLES).contains(&freq), "invalid TSC frequency");
++    DEFAULT_SECS.min(MAX_CYCLES / freq)
++}

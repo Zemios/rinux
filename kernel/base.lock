@@ -24,4 +24,5 @@ files = [
     "patches/0002-proc-exe-interpreter.patch",
     "patches/0003-netlink-newaddr-ack.patch",
     "patches/0004-wildcard-bind.patch",
+    "patches/0005-tsc-coeff-window.patch",
 ]

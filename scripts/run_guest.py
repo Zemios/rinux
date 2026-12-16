@@ -44,7 +44,8 @@ def reference(work, report):
     require_tools("gcc")
     probe = work / "conformance"
     sp.run(["gcc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
-            "-o", probe, ROOT / "tests/conformance/syscalls.c"], check=True)
+            "-o", probe, ROOT / "tests/conformance/syscalls.c",
+            ROOT / "tests/conformance/abi.c"], check=True)
     fingerprint(probe, report)
     log = report / "linux.log"
     with log.open("wb") as stream:

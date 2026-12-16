@@ -21,6 +21,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "abi.h"
+
 static int fails = 0;
 static int passes = 0;
 static int skips = 0;
@@ -293,6 +295,8 @@ int main(int argc, char **argv) {
         }
         result("pipe_eof", ok, 0);
     }
+
+    check_abi(result);
 
     unlink("sample");
     unlink("renamed");

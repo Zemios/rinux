@@ -1,38 +1,26 @@
 #!/bin/sh
-echo RINUX_BOOT_COMPLETE
-echo DYNLINK_START
+# Use absolute paths: echo and true must not resolve to BusyBox builtins.
+set -eu
+echo DYN_START
 mount -t proc proc /proc
 mount -t devtmpfs devtmpfs /dev
-mount -t tmpfs tmpfs /tmp
 mount -t sysfs sysfs /sys
-
-echo '== true =='
-/bin/true; echo "rc=$?"
-
-echo '== echo (coreutils dinamico) =='
-/bin/echo DYNAMIC_COREUTILS; echo "rc=$?"
-
-echo '== dash (shell POSIX dinamica) =='
-/bin/dash -c 'echo DASH_OK; echo "dash_pid=$$"'; echo "rc=$?"
-
-echo '== git --version =='
-if [ -x /usr/bin/git ]; then
-  /usr/bin/git --version > /tmp/git.out 2>&1
-  echo "git_rc=$?"
-  head -3 /tmp/git.out
-else
-  echo 'git no incluido'
-fi
-
-echo '== python3 =='
-if [ -x /usr/bin/python3 ]; then
-  /usr/bin/python3 -c 'print(1)' > /tmp/py.out 2>&1
-  echo "py_rc=$?"
-  head -4 /tmp/py.out
-else
-  echo 'python3 no incluido'
-fi
-
-echo DYNLINK_END
-i=0
-while [ $i -lt 3 ]; do i=$((i+1)); sleep 2; done
+mount -t tmpfs tmpfs /tmp
+/bin/true
+echo DYN_TRUE_OK
+line=$(/bin/echo-dyn DYNAMIC_COREUTILS)
+[ "$line" = DYNAMIC_COREUTILS ]
+echo DYN_ECHO_OK
+line=$(/bin/dash -c 'echo DASH_OK')
+[ "$line" = DASH_OK ]
+echo DYN_DASH_OK
+line=$(/usr/bin/git --version)
+echo "$line"
+case "$line" in
+    "git version "*) echo DYN_GIT_OK ;;
+    *) exit 1 ;;
+esac
+line=$(/usr/bin/python3 -c 'print(1)')
+[ "$line" = 1 ]
+echo DYN_PYTHON_OK
+echo DYN_END

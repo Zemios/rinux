@@ -1,0 +1,10 @@
+#!/bin/sh
+echo GUEST_START
+if ! mount -t proc proc /proc || ! mount -t devtmpfs devtmpfs /dev || ! mount -t tmpfs tmpfs /tmp; then
+    echo GUEST_EXIT=125
+    exit 125
+fi
+/conformance
+rc=$?
+echo "GUEST_EXIT=$rc"
+exit "$rc"

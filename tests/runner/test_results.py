@@ -14,7 +14,7 @@ class TranscriptTests(unittest.TestCase):
         self.cases = "".join(f"TEST {name} PASS\n" for name in names)
         self.summary = f"RESULT pass={len(names)} fail=0 skip=0\n"
         self.host = "CONFORMANCE_START\n" + self.cases + self.summary + "CONFORMANCE_END\n"
-        self.guest = "GUEST_START\n" + self.host + "GUEST_EXIT=0\n"
+        self.guest = "GUEST_START\n" + self.host + "GUEST_EXIT=0\nRINUX_PROBE_EXIT=0\n"
 
     def test_complete_native(self):
         validate(self.host, "reference")
@@ -46,6 +46,17 @@ class TranscriptTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 validate(bad, "conformance")
 
+    def test_interleaved_syscall_trace_does_not_count_as_a_marker(self):
+        bad = self.guest.replace("CONFORMANCE_START", "CONFORMANCE_START[ 1.0] INFO : [SYS_WRITE]")
+        with self.assertRaises(ValueError):
+            validate(bad, "conformance")
+
+    def test_no_pass_on_init_failure_or_kernel_panic_after_results(self):
+        for bad in (self.guest.replace("RINUX_PROBE_EXIT=0", "RINUX_PROBE_EXIT=2"),
+                    self.guest + "[1.0] ERROR : Uncaught panic:\\n"):
+            with self.assertRaises(ValueError):
+                validate(bad, "conformance")
+
     def test_bad_manifest(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "cases"
@@ -56,7 +67,7 @@ class TranscriptTests(unittest.TestCase):
 
     def test_guest_gates_require_every_record_once(self):
         for suite, records in EXPECTED.items():
-            text = "\n".join(records) + "\n"
+            text = "\n".join(records) + "\nRINUX_PROBE_EXIT=0\n"
             validate(text, suite)
             for record in records:
                 for replacement in ("", record + "\n" + record + "\n", record + "_FAILED\n"):

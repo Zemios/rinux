@@ -6,7 +6,7 @@ from pathlib import Path
 
 CASES = Path(__file__).resolve().parents[1] / "tests/conformance/cases.txt"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-PROTOCOL = ("GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REPRO_", "DYN_", "NET_")
+PROTOCOL = ("RINUX_PROBE_EXIT", "GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REPRO_", "DYN_", "NET_")
 # Only protocol records are compared: QEMU also logs firmware and kernel messages.
 EXPECTED = {
     "procfs-sleep": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_SURVIVED"),
@@ -44,6 +44,11 @@ def validate(text, suite):
             expected = ["GUEST_START", *expected, "GUEST_EXIT=0"]
     else:
         expected = list(EXPECTED[suite])
+
+    if not host:
+        expected.append("RINUX_PROBE_EXIT=0")
+        if "Uncaught panic" in text or "Kernel panic" in text:
+            raise ValueError(f"{suite}: guest kernel panic")
 
     # Require a full last line; a partial write of GUEST_EXIT=01 must not pass.
     records = []

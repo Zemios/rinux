@@ -37,7 +37,10 @@ static void on_usr1(int sig) { (void)sig; got_signal = 1; }
 
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
-    printf("CONFORMANCE_START\n");
+    /* puts() can split the newline into a second write. With serial syscall
+     * tracing enabled, a kernel trace would then appear inside the record. */
+    static const char start[] = "CONFORMANCE_START\n";
+    if (write(STDOUT_FILENO, start, sizeof(start) - 1) != sizeof(start) - 1) return 1;
 
     /* Never truncate a shared path, including during parallel host runs. */
     char dir[] = "/tmp/rinux-conformance.XXXXXX";
@@ -299,6 +302,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     printf("RESULT pass=%d fail=%d skip=%d\n", passes, fails, skips);
-    printf("CONFORMANCE_END\n");
+    static const char end[] = "CONFORMANCE_END\n";
+    if (write(STDOUT_FILENO, end, sizeof(end) - 1) != sizeof(end) - 1) return 1;
     return fails;
 }

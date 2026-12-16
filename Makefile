@@ -3,7 +3,8 @@ SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http
+.NOTPARALLEL: verify-guest
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -36,11 +37,23 @@ ci: ## Verificación completa: build + arranque + estabilidad
 	@bash scripts/ci.sh
 repro-procfs: ## Reproduce H-08 (procfs + sleep). Debe imprimir PASS
 	@bash scripts/repro.sh procfs-sleep
+conformance-host: ## Ejecuta la referencia estática Linux sin arrancar Rinux
+	@bash scripts/conformance.sh --host-only
+test-runner: ## Comprueba que se rechazan resultados falsos o incompletos
+	@python3 -B -m unittest discover -s tests/runner -v
+verify-host: test-runner conformance-host ## Verifica el comparador y Linux, sin certificar Rinux
+	@echo "SKIP: Rinux guest not requested (run make conformance)"
 conformance: ## Conformidad diferencial Linux vs Rinux (mismo binario)
 	@bash scripts/conformance.sh
-repro-netlink: ## Reproduce H-13 (netlink RTM_NEWADDR cuelga)
-	@bash scripts/repro.sh netlink-newaddr || true
+repro-exe: ## Verifica el intérprete de /proc/self/exe en un script
+	@bash scripts/repro.sh proc-self-exe
+repro-netlink: ## Exige EEXIST sin bloqueo y una dirección nueva visible
+	@bash scripts/repro.sh netlink-newaddr
+dynlink: ## Comprueba true, echo, dash, Git y Python dinámicos con glibc
+	@bash scripts/dynlink.sh
 net-http: ## HTTP extremo a extremo: curl del host contra python en el invitado
 	@bash scripts/net-http.sh
+verify-guest: test-runner conformance repro-procfs repro-exe dynlink repro-netlink net-http ## Pruebas sobre build/kernel.elf con QEMU
+	@echo "PASS: Rinux guest suite"
 state: ## Resumen del estado verificable
 	@bash scripts/state.sh

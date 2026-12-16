@@ -1,0 +1,252 @@
+"""Run one native reference or one Rinux guest test in an isolated workspace."""
+import argparse
+import hashlib
+import os
+import re
+import shutil
+import subprocess as sp
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from check_results import ANSI, EXPECTED, manifest, validate
+
+ROOT = Path(os.environ.get("RINUX_HOME", Path(__file__).resolve().parents[1])).resolve()
+KERNEL = ROOT / "build/kernel.elf"
+BUSYBOX = Path(os.environ.get("RINUX_BUSYBOX", "/bin/busybox"))
+OVMF = Path(os.environ.get("RINUX_OVMF_DIR", "/usr/share/OVMF"))
+CODE = OVMF / "OVMF_CODE_4M.fd"
+VARS = OVMF / "OVMF_VARS_4M.fd"
+QEMU = "qemu-system-x86_64"
+
+
+class Blocked(Exception):
+    """The machine does not have a required tool or image."""
+
+
+def require_tools(*tools):
+    missing = [name for name in tools if not shutil.which(name)]
+    if missing:
+        raise Blocked("missing tools: " + ", ".join(missing))
+
+
+def fingerprint(path, report):
+    digest = hashlib.sha256()
+    with path.open("rb") as artifact:
+        for chunk in iter(lambda: artifact.read(1024 * 1024), b""):
+            digest.update(chunk)
+    with (report / "SHA256SUMS").open("a", encoding="ascii") as output:
+        print(f"{digest.hexdigest()}  {path.name}", file=output)
+
+
+def reference(work, report):
+    require_tools("gcc")
+    probe = work / "conformance"
+    sp.run(["gcc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
+            "-o", probe, ROOT / "tests/conformance/syscalls.c"], check=True)
+    fingerprint(probe, report)
+    log = report / "linux.log"
+    with log.open("wb") as stream:
+        result = sp.run([probe], stdout=stream, stderr=sp.STDOUT, timeout=30)
+    text = log.read_text(encoding="utf-8")
+    print(text, end="", flush=True)
+    result.check_returncode()
+    validate(text, "reference")
+    print(f"PASS: Linux reference ({len(manifest())} cases)", flush=True)
+    return probe
+
+
+def acceleration():
+    mode = os.environ.get("RINUX_ACCEL", "auto")
+    kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
+    if mode == "auto":
+        mode = "kvm" if kvm else "tcg"
+    if mode == "kvm" and not kvm:
+        raise Blocked("KVM requested but /dev/kvm is inaccessible")
+    if mode not in ("kvm", "tcg"):
+        raise ValueError("RINUX_ACCEL must be auto, kvm or tcg")
+    return mode
+
+
+def requirements(suite):
+    if not KERNEL.is_file():
+        raise Blocked("missing build/kernel.elf; run make build first")
+    require_tools(QEMU, "cpio", "gzip", "xorriso", "file")
+    if os.environ.get("RINUX_GRUB_DIR"):
+        require_tools("grub-mkimage", "mformat", "mmd", "mcopy")
+    else:
+        require_tools("grub-mkrescue")
+    for path in (BUSYBOX, CODE, VARS):
+        if not path.is_file():
+            raise Blocked(f"missing {path}")
+    if not re.search(r"static(ally linked|-pie linked)", sp.check_output(
+            ["file", "-Lb", BUSYBOX], text=True, env={**os.environ, "LC_ALL": "C"})):
+        raise Blocked("the guest requires a static BusyBox")
+    if suite == "net-http":
+        require_tools("curl")
+    if suite in ("net-http", "dynamic-glibc"):
+        require_tools("ldd")
+
+
+def dynamic_binary(root, source, destination):
+    # Only use known system executables. Do not copy the host's ld.so.cache.
+    if not Path(source).is_file():
+        raise Blocked(f"missing system binary {source}")
+    target = root / destination
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    deps = sp.check_output(["ldd", source], text=True, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
+    if "not found" in deps or "libc.so.6" not in deps:
+        raise Blocked(f"missing glibc dependencies for {source}")
+    for lib in re.findall(r"(/\S+) \(0x[0-9a-f]+\)", deps):
+        target = root / lib.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(lib, target)
+
+
+def prepare(suite, work, report, probe):
+    root = work / "root"
+    for folder in ("bin", "dev", "proc", "sys", "tmp", "etc"):
+        (root / folder).mkdir(parents=True)
+    shutil.copy2(BUSYBOX, root / "bin/busybox")
+    for applet in ("sh", "mount", "sleep", "cat", "readlink", "timeout", "ip", "ifconfig", "grep"):
+        (root / "bin" / applet).symlink_to("busybox")
+    shutil.copy2(ROOT / "tests/kernel/driver-init", root / "init")
+    shutil.copy2(ROOT / "tests/kernel" / suite / "init", root / "test-case")
+    (root / "init").chmod(0o755)
+    if probe:
+        shutil.copy2(probe, root / "conformance")
+    if suite == "dynamic-glibc":
+        for source, target in [("/bin/true", "bin/true"), ("/bin/echo", "bin/echo-dyn"),
+                               ("/bin/dash", "bin/dash"), ("/usr/bin/git", "usr/bin/git")]:
+            dynamic_binary(root, source, target)
+    if suite in ("net-http", "dynamic-glibc"):
+        dynamic_binary(root, "/usr/bin/python3", "usr/bin/python3")
+        stdlib = sp.check_output(["/usr/bin/python3", "-ISc",
+                                 "import sysconfig; print(sysconfig.get_path('stdlib'))"], text=True).strip()
+        shutil.copytree(stdlib, root / stdlib.lstrip("/"), symlinks=True,
+                        ignore=shutil.ignore_patterns("__pycache__", "dist-packages", "site-packages", "test"))
+    files = [".", *(str(item.relative_to(root)) for item in sorted(root.rglob("*")))]
+    # Keep both the archive and the firmware variable store outside the guest tree.
+    archive = work / "initramfs.cpio"
+    with archive.open("wb") as stream:
+        sp.run(["cpio", "--null", "-o", "-H", "newc", "--quiet", "--owner=0:0"], cwd=root,
+               input=b"\0".join(os.fsencode(name) for name in files) + b"\0", stdout=stream, check=True)
+    sp.run(["gzip", "-n", "-1", archive], check=True)
+    initrd = work / "initramfs.cpio.gz"
+    image = work / "rinux.iso"
+    with (report / "image.log").open("wb") as stream:
+        sp.run(["bash", ROOT / "scripts/build-iso.sh", image], check=True, stdout=stream, stderr=sp.STDOUT,
+               env={**os.environ, "RINUX_HOME": str(ROOT), "KERNEL": str(KERNEL), "INITRD": str(initrd)})
+    for artifact in (KERNEL, initrd, image):
+        fingerprint(artifact, report)
+    return image
+
+
+def check_http(port, report):
+    for index in (1, 2):
+        body = report / f"response-{index}.txt"
+        status = sp.check_output([
+            "curl", "-q", "--noproxy", "*", "--silent", "--show-error", "--max-time", "8",
+            "--output", body, "--write-out", "%{http_code}", f"http://127.0.0.1:{port}/",
+        ], text=True, timeout=10)
+        if status != "200" or body.read_bytes() != b"HTTP_BODY_OK\n":
+            raise ValueError(f"request {index}: unexpected HTTP status or body ({status})")
+        print(f"HTTP {index}: 200 HTTP_BODY_OK", flush=True)
+
+
+def guest(suite, work, report, image, mode):
+    serial = report / "serial.log"
+    serial.touch()
+    variables = work / "vars.fd"
+    shutil.copy2(VARS, variables)
+    command = [QEMU, "-m", "2G", "-smp", "2" if mode == "kvm" else "1", "-accel", mode,
+               "-cpu", "host" if mode == "kvm" else "max", "-machine", "q35", "-vga", "std",
+               "-display", "none", "-monitor", "none", "-boot", "d", "-no-reboot",
+               "-cdrom", image, "-serial", f"file:{serial}",
+               "-drive", f"if=pflash,format=raw,readonly=on,file={CODE}",
+               "-drive", f"if=pflash,format=raw,file={variables}"]
+    for directory in os.environ.get("RINUX_QEMU_DATA", "").split(os.pathsep):
+        if directory:
+            command += ["-L", directory]
+    port = None
+    if suite in ("netlink-newaddr", "net-http"):
+        network = "user,id=n0,restrict=on"
+        if suite == "net-http":
+            port = int(os.environ.get("RINUX_HTTP_PORT", "18000"))
+            if not 1024 <= port <= 65535:
+                raise ValueError("RINUX_HTTP_PORT must be between 1024 and 65535")
+            network += f",hostfwd=tcp:127.0.0.1:{port}-:8000"
+        command += ["-netdev", network, "-device", "virtio-net-pci,netdev=n0,disable-legacy=on,romfile="]
+    else:
+        command += ["-nic", "none"]
+
+    timeout = int(os.environ.get("RINUX_TIMEOUT", "300" if mode == "tcg" else "120"))
+    deadline = time.monotonic() + timeout
+    end = "RINUX_PROBE_EXIT="
+    contacted = False
+    print(f"QEMU: {suite}, {mode}, timeout={timeout}s", flush=True)
+    with (report / "qemu.log").open("wb") as stream:
+        process = sp.Popen(command, stdout=stream, stderr=sp.STDOUT)
+        try:
+            while time.monotonic() < deadline:
+                data = ANSI.sub("", serial.read_bytes().decode("utf-8", errors="replace"))
+                lines = data.replace("\r\n", "\n").split("\n")[:-1]
+                if port and not contacted and "NET_SERVER_UP" in lines:
+                    check_http(port, report)
+                    contacted = True
+                if "Uncaught panic" in data or "Kernel panic" in data:
+                    raise ValueError("guest kernel panic; see serial.log")
+                if any(line.startswith(end) for line in lines):
+                    time.sleep(0.25)
+                    break
+                if process.poll() is not None:
+                    raise ValueError(f"QEMU stopped before {end} (exit {process.returncode})")
+                time.sleep(0.25)
+            else:
+                raise ValueError(f"timeout waiting for {end}")
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except sp.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+    if port and not contacted:
+        raise ValueError("guest ended without two HTTP checks")
+    validate(serial.read_bytes().decode("utf-8", errors="replace"), suite)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("suite", choices=["reference", "conformance", *EXPECTED])
+    suite = parser.parse_args().suite
+    try:
+        (ROOT / "build").mkdir(exist_ok=True)
+        reports = ROOT / "tests/artifacts"
+        reports.mkdir(parents=True, exist_ok=True)
+        report = Path(tempfile.mkdtemp(prefix=suite + ".", dir=reports))
+        print(f"Artifacts: {report}", flush=True)
+        with tempfile.TemporaryDirectory(prefix="run.", dir=ROOT / "build") as directory:
+            work = Path(directory)
+            probe = reference(work, report) if suite in ("reference", "conformance") else None
+            if suite == "reference":
+                return 0
+            mode = acceleration()
+            requirements(suite)
+            image = prepare(suite, work, report, probe)
+            guest(suite, work, report, image, mode)
+            print(f"PASS: Rinux {suite} ({mode})")
+    except Blocked as error:
+        print(f"BLOCKED: {error}", file=sys.stderr)
+        return 2
+    except (OSError, sp.SubprocessError, ValueError) as error:
+        print(f"FAIL: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

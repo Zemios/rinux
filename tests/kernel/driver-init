@@ -1,0 +1,12 @@
+#!/bin/sh
+# Asterinas panics if PID 1 exits, even with status zero. Keep the case in
+# PID 1, report its status, then wait for the host to stop this disposable VM.
+finish() {
+    rc=$?
+    trap - EXIT
+    echo "RINUX_PROBE_EXIT=$rc"
+    while :; do sleep 60; done
+}
+trap finish EXIT
+# shellcheck disable=SC1091
+. /test-case

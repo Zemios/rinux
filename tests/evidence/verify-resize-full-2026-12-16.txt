@@ -1,0 +1,101 @@
+# Rinux · verificación completa con truncado ext2 · 2026-12-16
+# Revisión de código 4b8d1deefb4400558393af500c6b6ef16a392807.
+# Linux x86-64, QEMU 10.0.13 TCG, OVMF, q35, 1 vCPU y 2 GiB por VM.
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=900 RINUX_HTTP_PORT=18029 make verify-full
+# Clon vinculado a los checkouts fijados; dependencias y cachés provisionadas.
+# Disco ext2 efímero de 16 MiB con bloques de 4096 bytes; los dos arranques
+# de almacenamiento no tienen red. Se omiten las rutas de archivos locales.
+
+# Verificación conjunta
+  [aplicado] patches/0001-component-path.patch
+  [aplicado] patches/0002-proc-exe-interpreter.patch
+  [aplicado] patches/0003-netlink-newaddr-ack.patch
+  [aplicado] patches/0004-wildcard-bind.patch
+  [aplicado] patches/0005-tsc-coeff-window.patch
+  [aplicado] patches/0006-ifconfig-ipv4-ioctls.patch
+  [aplicado] patches/0007-bind-current-ipv4.patch
+  [aplicado] patches/0008-ext2-preserve-readonly-atime.patch
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+PASS: same initramfs bytes across time, path and umask; different shell mode
+QEMU: boot, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux boot (tcg)
+QEMU: stability, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux stability (tcg)
+CI: PASS (doctor, base, clock, initramfs, build, boot, stability)
+Ran 25 tests in 0.336s
+OK
+RESULT pass=42 fail=0 skip=0
+PASS: Linux reference (42 cases)
+QEMU: conformance, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux conformance (tcg)
+QEMU: procfs-sleep, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux procfs-sleep (tcg)
+QEMU: proc-self-exe, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux proc-self-exe (tcg)
+QEMU: dynamic-glibc, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux dynamic-glibc (tcg)
+QEMU: netlink-newaddr, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux netlink-newaddr (tcg)
+QEMU: ifconfig-addr, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux ifconfig-addr (tcg)
+QEMU: net-http, tcg, cpus=1, ram=2G, timeout=900s
+HTTP 1: 200 HTTP_BODY_OK
+HTTP 2: 200 HTTP_BODY_OK
+PASS: Rinux net-http (tcg)
+PASS: Rinux guest suite
+QEMU: shell-smoke, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux shell-smoke (tcg)
+QEMU: storage-write, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux storage-write (tcg)
+QEMU: storage-read, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux storage-read (tcg)
+PASS: Rinux storage-smoke (tcg)
+PASS: Linux threads reference (3 cases)
+QEMU: threads, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux threads (tcg)
+QEMU: net-http-stdlib, tcg, cpus=1, ram=2G, timeout=900s
+HTTP 1: 200 HTTP_BODY_OK
+HTTP 2: 200 HTTP_BODY_OK
+PASS: Rinux net-http-stdlib (tcg)
+PASS: Rinux extended suite
+
+# Ext2 · storage-write
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+a104dbb3836a30a213d2525e3709c0e8ef2e7c4bc14e068b44a4f8a49db2bb2b  initramfs.cpio.gz
+8640417ebb853a412a94352ef287622bcc4ac74a8d13a91f476bb9c07466e071  rinux.iso
+DISK_WRITE_START
+DISK_MOUNTED_RW
+DISK_STORED=0
+DISK_STORED=1
+DISK_STORED=4095
+DISK_STORED=4096
+DISK_STORED=4097
+DISK_STORED=65553
+DISK_SHRUNK=49149
+DISK_EXTENDED=65553
+DISK_WRITE_SYNCED
+DISK_WRITE_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# Ext2 · storage-read
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+def84310ab0a1964c6a829a7947ede5304e50419eae8a61f52dce16483e41e1d  initramfs.cpio.gz
+615ae6f7e0ea02f86d619b1475f93c059f999448f1b6fde636e5b85198316105  rinux.iso
+DISK_READ_START
+DISK_MOUNTED_RO
+DISK_WRITE_REFUSED
+DISK_READ_EXACT
+DISK_VERIFIED=0
+DISK_VERIFIED=1
+DISK_VERIFIED=4095
+DISK_VERIFIED=4096
+DISK_VERIFIED=4097
+DISK_VERIFIED=65553
+DISK_ZERO_FILL_OK
+DISK_READ_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# SHA256 de la imagen antes y después de cada arranque
+89539d130ff452002544c4bf27b12d1fb1fc72b0473f71a679bf29b12c4f5d91  formatted
+424bdeef31b06eaae8dcaa7d79295286e4e611acc5eea375771c3fb932a29b02  storage-write
+424bdeef31b06eaae8dcaa7d79295286e4e611acc5eea375771c3fb932a29b02  storage-read

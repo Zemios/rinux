@@ -13,6 +13,9 @@ Se reutilizaron dependencias y caché de Cargo. No se certifica un
 aprovisionamiento desde un host vacío. El disco ext2 era un archivo
 efímero del runner, no un dispositivo físico del anfitrión.
 
+[La repetición con el truncado ext2](verify-resize-full-2026-12-16.txt)
+pasó también los catorce arranques TCG, con 25 tests del verificador.
+
 ## Consola, empaquetado, almacenamiento y POSIX
 
 - [Consola](shell-2026-12-16.txt). Comandos enviados al prompt real en QEMU y salida sin pánico.

@@ -1,0 +1,59 @@
+# Rinux · renombrado entre directorios ext2 · 2026-12-16
+# Revisión de código 9965569e33fef6bc69ac305f8c50db7579fbab93 (base 32c3b06).
+# Linux x86-64, QEMU 10.0.13 TCG, OVMF, q35, 1 vCPU y 2 GiB por VM.
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=300 make storage-smoke
+# Se reutilizó el ELF de verify-full: ningún cambio en el código del kernel.
+# Se comprobó el lock de ocho parches con make verify-base.
+# Disco ext2 efímero de 16 MiB con bloques de 4096 bytes; sin red.
+# Las pruebas de verify-host no certifican el invitado. No se repitió verify-full.
+
+# Anfitrión: make verify-host
+Ran 26 tests in 0.277s
+OK
+RESULT pass=42 fail=0 skip=0
+PASS: Linux reference (42 cases)
+PASS: Linux threads reference (3 cases)
+SKIP: Rinux guest not requested (run make conformance)
+
+# Ext2 · storage-write
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+7738271e277cf6cc88b42ac900b3bf47c1daa2e564525f714b14ba4dea54ce8b  initramfs.cpio.gz
+827e3e9fde3357aa909595ccc6f1664f09be8a1194f0b1b191cf98d4a5a3846f  rinux.iso
+DISK_WRITE_START
+DISK_MOUNTED_RW
+DISK_STORED=0
+DISK_STORED=1
+DISK_STORED=4095
+DISK_STORED=4096
+DISK_STORED=4097
+DISK_STORED=65553
+DISK_SHRUNK=49149
+DISK_EXTENDED=65553
+DISK_MOVE_SAME_INODE
+DISK_WRITE_SYNCED
+DISK_WRITE_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# Ext2 · storage-read
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+949a373a7372910aae81ecd18728b9534ed32e5fbe31043d14558e475dbd2659  initramfs.cpio.gz
+db32b074317ecd1c98b46b485cf8bb529fbfaa18cce0ebbb2339735522f3d26f  rinux.iso
+DISK_READ_START
+DISK_MOUNTED_RO
+DISK_WRITE_REFUSED
+DISK_READ_EXACT
+DISK_VERIFIED=0
+DISK_VERIFIED=1
+DISK_VERIFIED=4095
+DISK_VERIFIED=4096
+DISK_VERIFIED=4097
+DISK_VERIFIED=65553
+DISK_ZERO_FILL_OK
+DISK_MOVE_PERSISTED
+DISK_READ_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# SHA256 de la imagen antes y después de cada arranque
+4e84edf17a0d5fc763bea879625145b1be4d4d863d4ab6191433045c095406d3  formatted
+8691c7e40d67c45ba08aa0c1d720838bc971689016f179d2437d2e1b349146af  storage-write
+8691c7e40d67c45ba08aa0c1d720838bc971689016f179d2437d2e1b349146af  storage-read

@@ -38,6 +38,20 @@ bytes originales y comprueba los 16 404 bytes a cero del rango ampliado.
 La imagen no cambia durante la lectura. No se mide si esos ceros ocupan
 bloques físicos. [Resultados y huellas](../../evidence/storage-resize-2026-12-16.txt).
 
+## Renombrado entre directorios
+
+Se mueve un archivo de 4097 bytes de `inbox` a `archive` con `mv` en la
+misma imagen ext2. Se mantiene abierto un descriptor del origen durante
+el movimiento. El destino debe conservar el número de inodo, el tamaño
+y los permisos 0604, y el descriptor anterior debe leer el contenido
+original. Así una copia seguida de borrado no puede pasar por reutilizar
+un inodo ya liberado.
+
+La segunda VM comprueba que sigue existiendo el directorio de origen,
+pero no la ruta antigua. Compara los bytes y los permisos del único
+destino, y la huella de la imagen no cambia.
+[Resultados y huellas](../../evidence/storage-move-2026-12-16.txt).
+
 ## Alcance
 
 El [extracto](../../evidence/storage-2026-12-16.txt) conserva dos límites.

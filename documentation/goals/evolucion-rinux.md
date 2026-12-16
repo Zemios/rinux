@@ -9,7 +9,7 @@ No se fusiona ni se publica una versión desde aquí.
 |---|---|---|
 | Arranque y herramientas | [Consola real](../../tests/evidence/shell-2026-12-16.txt), [initramfs reproducible](../../tests/evidence/initramfs-2026-12-16.txt), dependencias antes de compilación | Repetir el aprovisionamiento desde un host vacío sin instalar fuera del entorno elegido |
 | ABI y aplicaciones | [42 casos](../../tests/evidence/conformance-guest-2026-12-16.txt), [tres sondas POSIX](../../tests/evidence/threads-2026-12-16.txt) y [almacenamiento de un objeto Git escrito por Python](../../tests/evidence/git-python-2026-12-16.txt) | Probar más operaciones de Git sin red y seleccionar una primera batería LTP pequeña |
-| Almacenamiento virtual | [Ext2 multibloque](../../tests/evidence/storage-multipart-2026-12-16.txt), permisos y [ampliación con ceros tras truncar](../../tests/evidence/storage-resize-2026-12-16.txt) | Verificar renombrado entre directorios tras reiniciar |
+| Almacenamiento virtual | [Ext2 multibloque](../../tests/evidence/storage-multipart-2026-12-16.txt), [ampliación con ceros](../../tests/evidence/storage-resize-2026-12-16.txt) y [renombrado entre directorios](../../tests/evidence/storage-move-2026-12-16.txt) | Verificar el renombrado sobre un destino existente |
 | Red | [ifconfig, netlink y HTTP](../../tests/evidence/ifconfig-compat-2026-12-16.txt) | Probar rutas posteriores al cambio de prefijo y, por separado, cambios reales de flags |
 | Proceso | `make verify-full` coordina los frentes desde el mismo checkout | Registrar cada iteración desde una revisión fijada; preservar los límites sin probar |
 
@@ -45,9 +45,10 @@ nuevas en KVM.
   separado resultado, omisión y bloqueo. No ejecutar toda la batería ni
   copiar código de sus pruebas dentro del kernel.
 - **Disco.** En el [disco efímero](../../tests/kernel/storage-write/README.md),
-  mover un archivo entre dos directorios y reiniciar. El origen debe
-  desaparecer y el destino debe conservar los bytes y el modo inicial.
-  Mantener las comprobaciones de tamaño, truncado y huella de solo lectura.
+  mover un archivo sobre un destino ya existente. Distinguir el descriptor
+  que ya estaba abierto en el destino de las lecturas nuevas por nombre.
+  Confirmar el nuevo contenido por ruta tras reiniciar. Mantener el
+  movimiento sin reemplazo, truncado y huella de solo lectura.
 - **Red.** Verificar que la ruta conectada y el tráfico TCP local siguen la
   dirección y máscara nuevas. Separar eso de los flags de enlace y de la
   salida a Internet. Mantener el forwarding restringido a loopback.

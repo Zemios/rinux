@@ -19,7 +19,8 @@ RINUX_ACCEL=tcg RINUX_HTTP_PORT=18002 RINUX_TIMEOUT=900 make net-http-stdlib
 ```
 
 El anfitrión hace dos GET independientes con curl. Cada uno debe devolver
-200 y un cuerpo de 13 bytes, `HTTP_BODY_OK` seguido de un salto de línea. Además, el invitado debe observar dos accesos, terminar el servidor
+200 y un cuerpo de 13 bytes, `HTTP_BODY_OK` seguido de un salto de línea.
+Además, el invitado debe observar dos accesos, terminar el servidor
 con SIGTERM y cerrar la prueba con código cero. El host rechaza un pánico,
 un log incompleto o solo una respuesta correcta.
 

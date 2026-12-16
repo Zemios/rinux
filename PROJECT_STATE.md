@@ -15,6 +15,7 @@ se conservan como bitácora, no como una descripción del estado actual.
 | Fase 3 | Misma sonda estática en Linux y Rinux. 42/42 en cada lado, 0 fallos y 0 omisiones. Los 20 casos ABI directos son parte de los 42 |
 | Aplicaciones | `true`, `echo`, `dash`, Git 2.47.3 y Python 3.13.5 con glibc. Pruebas puntuales |
 | Red | Netlink, TCP local y dos HTTP 200 desde el host a una VM aislada. El listener comodín usa la interfaz elegida |
+| Servidor estándar | [`make net-http-stdlib`](tests/evidence/http-stdlib-2026-12-16.txt) aparte de `make verify`. Dos GET correctos en `python3 -m http.server`, atendidos por dos hilos del mismo proceso con resolución local |
 | Fallo abierto | `make repro-ifconfig` falla al cambiar la IP por ioctl. `SIOCSIFADDR` no está implementado en la ruta probada |
 | Aún sin verificar | Instalación automática desde un host vacío, LTP, gVisor, persistencia, hardware físico y paridad completa |
 
@@ -209,7 +210,7 @@ El único hueco observado es `rseq` (334), que glibc tolera.
 | /bin/dash (shell POSIX dinámica) | rc=0 |
 | python3 + stdlib | print(1) -> 1, rc=0 |
 | **git --version** | Anotación de entonces: Git 2.53.0. No consta en el extracto de esa fecha |
-| python3 -m http.server | arranca y hace bind; el TCP desde el host no llega (curl 56) |
+| python3 -m http.server | arranca y hace bind; en aquel intento el TCP no llegaba (curl 56). Superado el 16 de diciembre con resolución local |
 
 Hallazgos de red: H-13 (netlink RTM_NEWADDR cuelga al llamante) y H-14 (virtio-net solo
 moderno). Detalle en research/network-http.md.

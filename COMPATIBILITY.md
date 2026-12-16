@@ -9,7 +9,7 @@ probado, no todas las variantes de la llamada, aplicación o dispositivo.
 |---|---|---|
 | L0, estático | BusyBox, 22 escenarios POSIX y 20 comprobaciones ABI directas | x86-64 LP64, initramfs efímero |
 | L1, dinámico | `true`, `echo`, `dash`, Git y Python con glibc | Pruebas puntuales, no paquetes completos ni un gestor de dependencias |
-| L2, hilos y sincronización | Parcial. Hay señales y procesos en la sonda | No se han certificado pthreads ni futex |
+| L2, hilos y sincronización | Parcial. Señales, procesos y dos hilos de petición del servidor HTTP | No se han certificado pthreads ni futex |
 | L3 y L4 | Sin validar | Navegador y contenedores fuera de este hito |
 
 ## Qué comparan los 42 casos
@@ -55,10 +55,12 @@ migraciones o interrupciones de secciones críticas con el planificador.
 |---|---|---|
 | `make repro-netlink` | PASS | BusyBox recibe EEXIST para `10.0.2.15/24`, asigna `10.0.2.16/24` y la ve en eth0. La interfaz mantiene un solo CIDR IPv4, no dos simultáneos |
 | `make net-http` | PASS | En otra VM comprueba la IP de partida, el loopback TCP y dos GET del host por virtio-net moderno. El servidor de sockets Python en `0.0.0.0:8000` responde 200 y cuerpo exacto en ambas |
+| `make net-http-stdlib` | PASS independiente | [CPython sin modificar](tests/evidence/http-stdlib-2026-12-16.txt) recibe dos GET en dos hilos del mismo PID. El anfitrión confirma dos códigos 200 y los dos cuerpos de 13 bytes. Se termina el servidor de forma controlada |
 | `make repro-ifconfig` | **FALLO reproducido** | BusyBox intenta cambiar a `10.0.2.17/24` y recibe `SIOCSIFADDR: Inappropriate ioctl for device`. El comando termina con error. No forma parte de las comprobaciones verdes |
 
 El HTTP usa la dirección inicial. No acredita configuración por ioctl,
-publicación en Internet, resolución DNS ni el módulo `http.server` de CPython.
+publicación en Internet ni resolución DNS. El módulo `http.server` se
+comprobó en una VM adicional con resolución de nombres por ficheros locales.
 El listener comodín usa la interfaz preferida; el loopback se comprueba con
 otro socket. Sigue sin validarse el registro en varias interfaces. El fallo
 de virtio legacy y la ruta por defecto del [informe de diciembre](research/network-http.md)

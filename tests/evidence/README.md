@@ -13,6 +13,7 @@ nivel del sistema ni se probó `make setup` desde una máquina vacía.
 | [Linux](conformance-linux-2026-12-16.txt) y [Rinux](conformance-guest-2026-12-16.txt) | 42/42 por lado, sin fallos ni omisiones. El primer fichero es la salida nativa. El segundo contiene solo las líneas de protocolo del puerto serie, sin ANSI y con LF |
 | [Inventario ABI](abi-2026-12-16.json) | 20 números directos, otras entradas observadas y avisos sin implementar. SHA256 de las cuatro entradas del runner y de los logs originales, no del extracto filtrado |
 | [Invitados QEMU](guests-2026-12-16.txt) | Arranque, estabilidad, dos pruebas de procfs, glibc, netlink y dos peticiones HTTP. PID 1 se volvió a probar directamente en [d4a1afc](https://github.com/Zemios/rinux/commit/d4a1afcc57ec027268796ea93fed52a50b598cc1) |
+| [Servidor estándar](http-stdlib-2026-12-16.txt) | Prueba independiente posterior. El módulo `http.server` de Python 3.13.5 recibió dos solicitudes HTTP en dos hilos del mismo proceso. Sin DNS externo |
 | [ifconfig](ifconfig-2026-12-16.txt) | **Fallo reproducido**. El intento de cambiar la IPv4 por ioctl termina en error. Es un diagnóstico aparte, no se descuenta una omisión ni se registra como PASS |
 
 Host Debian x86-64, Linux 6.18.64, GCC 14.2.0, glibc 2.41, BusyBox
@@ -36,6 +37,14 @@ La primera orden no necesita el kernel de Rinux y **omite el invitado**. La segu
 del invitado. La prueba independiente `make repro-ifconfig` debe seguir
 **informando del fallo** hasta que haya soporte para el cambio de IP.
 La orden de cambio de IP se ejecuta únicamente dentro de la VM efímera.
+
+La prueba posterior del [servidor estándar de CPython](../kernel/net-http-stdlib/README.md)
+se ejecutó con el mismo kernel y otro initramfs. No se cuenta entre los ocho
+arranques de la ejecución integrada.
+
+```bash
+RINUX_ACCEL=tcg RINUX_HTTP_PORT=18002 RINUX_TIMEOUT=900 make net-http-stdlib
+```
 
 En una instalación local se pueden indicar los dos checkouts con `RINUX_BASE`
 y `VDSO_LIBRARY_DIR`, la ruta del binario con `RINUX_BUSYBOX`, el directorio

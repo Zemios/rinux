@@ -10,7 +10,8 @@ atomic updates and long-term maintainability.
 
 > **Status: early, but real.** On x86-64, the same static test binary passed
 > 42 cases on a Linux host and on Rinux in QEMU. The guest also ran Git and
-> Python with glibc and served two HTTP requests. [Evidence and limits](tests/evidence/README.md).
+> Python with glibc. CPython's stock HTTP server answered two requests from
+> the host. [Evidence and limits](tests/evidence/README.md).
 
 ---
 
@@ -22,7 +23,7 @@ atomic updates and long-term maintainability.
 | Kernel | [Asterinas](https://github.com/asterinas/asterinas) `8c3943b` and Linux vDSO `8af5717`, [pinned with five local patches](kernel/base.lock) |
 | ABI | [42 cases](tests/conformance/cases.txt), including 20 direct x86-64 syscall tests, with no failures or skips in either run. Not a syscall coverage percentage |
 | Userspace | Static BusyBox, dynamic GNU true and echo, dash, Git 2.47.3 and CPython 3.13.5. Smoke tests only |
-| Network | One modern virtio-net device. Netlink duplicate and new IPv4 address, TCP loopback and two HTTP 200 responses to the host via a wildcard listener |
+| Network | One modern virtio-net device. Netlink duplicate and new IPv4 address, TCP loopback and two HTTP 200s each from a socket probe and the unmodified CPython HTTP server |
 | Known failure | BusyBox `ifconfig` cannot assign a different IPv4 address via `SIOCSIFADDR`. Serving HTTP on the preconfigured address does not test this |
 | Not established | Physical hardware, persistence, full Linux compatibility, LTP, gVisor, multi-interface binding or Internet access |
 
@@ -120,6 +121,11 @@ It stops on failure. On a slow software emulator, use
 `RINUX_ACCEL=tcg RINUX_TIMEOUT=900 make verify`. The HTTP check forwards only
 `127.0.0.1:18000` to the guest. Change the host port with `RINUX_HTTP_PORT`.
 
+For an additional VM using CPython's stock threaded HTTP server, run
+`make net-http-stdlib` after the build. Its name resolution is local only.
+The [server probe](tests/kernel/net-http-stdlib/README.md) is separate from
+the small socket test in `make verify`.
+
 To run the Linux reference and check the runner without building a kernel,
 use `make verify-host` on Linux x86-64 with Python 3, GCC, static libc and curl.
 It explicitly **skips Rinux**. For individual steps, `make build` creates the
@@ -174,7 +180,7 @@ We publish what we can prove, tier by tier:
 |---|---|---|
 | **L0** | Static binaries (`musl`/`busybox`), basic syscalls | partial — BusyBox ash runs |
 | **L1** | Dynamic linking against glibc | five executable smoke tests passed |
-| **L2** | Threads, futex, signals, `clone` | selected signal and process cases, not full thread support |
+| **L2** | Threads, futex, signals, `clone` | signal and process cases plus two HTTP worker threads observed, not full thread support |
 | **L3** | A browser (namespaces, seccomp, io_uring, DRM) | out of scope for now |
 | **L4** | Containers (cgroups v2, overlayfs, netlink) | out of scope for now |
 
@@ -218,7 +224,7 @@ Architecture is decided in dated, immutable records — not in chat threads:
 - `make repro-ifconfig` fails at `SIOCSIFADDR`. Use the separate
   `make repro-netlink` to test adding an address through netlink.
 - Wildcard binding is verified on one preferred interface, not every interface.
-  The HTTP probe uses Python sockets, not `python3 -m http.server`.
+  The standard server test uses file-based name resolution, not external DNS.
 - All new runs used virtual hardware. No bare-metal validation is implied.
 
 ### Local patch set

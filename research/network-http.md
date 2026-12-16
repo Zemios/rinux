@@ -143,3 +143,18 @@ El bind wildcard fallaba en tres capas, corregidas en 3 ficheros:
 
 Validacion: servidor python minimo bindeando 0.0.0.0:8000 recibe el curl del host (rc=0, HTTP_BODY_OK, primer intento; captura en tests/artifacts/net-http.pcap).
 Limitacion: el puerto wildcard se registra solo en la interfaz elegida (no-loopback preferente); una conexion a 127.0.0.1 contra un listener 0.0.0.0 en eth0 no entraria por loopback. Registrar en todas las interfaces queda como TODO en el codigo.
+
+## 16 de diciembre · HTTP con la biblioteca estándar
+
+En la prueba anterior faltaba `listen` después de `bind`. Al preparar
+`hosts: files` en `/etc/nsswitch.conf` y una entrada local en `/etc/hosts`, el
+módulo original de CPython 3.13.5 llegó a `SYS_LISTEN` en la VM. El mismo
+PID atendió dos GET desde dos hilos distintos. El anfitrión confirmó 200
+y el cuerpo esperado dos veces y el invitado verificó el cierre del servidor.
+
+[Prueba y configuración](../tests/kernel/net-http-stdlib/README.md) ·
+[Extracto real](../tests/evidence/http-stdlib-2026-12-16.txt).
+
+Esta configuración basta para el caso local. No aísla cuál de los cambios
+respecto a la imagen anterior fue necesario ni acredita DNS público, TLS,
+múltiples interfaces o soporte completo de pthreads.

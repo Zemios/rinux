@@ -4,7 +4,7 @@
 #   scripts/qemu-boot.sh --cdrom <iso> --marker "TEXT"
 set -uo pipefail
 KERNEL=""; INITRD=""; CDROM=""; APPEND="console=ttyS0"; MARKER=""; TIMEOUT=120
-MEM="2G"; CPUS="2"; LOG_DIR="/home/atton/rinux/tests/artifacts"; TAG="boot"; EXTRA=()
+MEM="2G"; CPUS="2"; LOG_DIR="${RINUX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}/tests/artifacts"; TAG="boot"; EXTRA=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -26,10 +26,10 @@ done
 mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/$TAG-$(date +%Y%m%d-%H%M%S).log"
 
-ACCEL=""
-if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then ACCEL="-enable-kvm -cpu host"; else echo "AVISO: sin KVM, TCG (lento)" >&2; ACCEL="-cpu max"; fi
+ACCEL=()
+if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then ACCEL=(-enable-kvm -cpu host); else echo "AVISO: sin KVM, TCG (lento)" >&2; ACCEL=(-cpu max); fi
 
-ARGS=(-nographic -no-reboot -m "$MEM" -smp "$CPUS" $ACCEL
+ARGS=(-nographic -no-reboot -m "$MEM" -smp "$CPUS" "${ACCEL[@]}"
       -serial "file:$LOG" -display none -monitor none)
 if [ -n "$CDROM" ]; then
   # Con ISO manda la cmdline de GRUB: -append no es valido aqui.

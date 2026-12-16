@@ -1,18 +1,49 @@
 # PROJECT_STATE
 
-> Fuente de verdad del estado real. **Se lee antes de trabajar.** Cada línea marcada como
-> verificada tiene un comando o log que la respalda. Última actualización: 2026-11-30.
+**Estado comprobado el 16 de diciembre de 2026.** La [matriz](COMPATIBILITY.md)
+indica qué se midió; las [evidencias](tests/evidence/README.md) enlazan las
+salidas, huellas y comandos. Los apuntes de noviembre y principios de diciembre
+se conservan como bitácora, no como una descripción del estado actual.
 
 ## Resumen
 
-| Campo | Valor |
+| Área | Resultado |
 |---|---|
-| Fase | 0 — investigación y selección de base técnica |
-| Base técnica | Asterinas `8c3943b` (MPL-2.0), fijada en `kernel/base.lock` + `patches/` |
-| Último commit validado | `` (ver `git log`) |
-| Kernel que arranca | **SÍ**: ISO `build/rinux.iso` → `RINUX_BOOT_COMPLETE` + init estable 60 s |
-| Tests ejecutados | `make ci` (doctor/build/boot/stability) + repro de H-08 + matriz de montajes |
-| Bloqueos | ninguno activo; L1 (dinámico glibc) validado |
+| Base | Asterinas `8c3943b`, vDSO `8af5717`, cinco parches y nightly del 16 de noviembre. Checkouts externos, no un submódulo |
+| Validación integrada | Clon limpio de [56d0fba](https://github.com/Zemios/rinux/commit/56d0fbabc05f126b730941484f38371d6c150b66) con dependencias ya provisionadas y caché de Cargo. `make verify` en TCG sin KVM |
+| Arranque | GRUB y OVMF, cuatro montajes correctos, un único inicio y 12 latidos de PID 1 en 60 segundos del invitado |
+| Fase 3 | Misma sonda estática en Linux y Rinux. 42/42 en cada lado, 0 fallos y 0 omisiones. Los 20 casos ABI directos son parte de los 42 |
+| Aplicaciones | `true`, `echo`, `dash`, Git 2.47.3 y Python 3.13.5 con glibc. Pruebas puntuales |
+| Red | Netlink, TCP local y dos HTTP 200 desde el host a una VM aislada. El listener comodín usa la interfaz elegida |
+| Fallo abierto | `make repro-ifconfig` falla al cambiar la IP por ioctl. `SIOCSIFADDR` no está implementado en la ruta probada |
+| Aún sin verificar | Instalación automática desde un host vacío, LTP, gVisor, persistencia, hardware físico y paridad completa |
+
+El [parche 0005](patches/0005-tsc-coeff-window.patch) acota el producto de
+la frecuencia TSC por los segundos de ventana. Se observaron dos pánicos
+antes de llegar a PID 1. Los cinco tests de host incluyen la aserción
+original, las tasas observadas, los límites inválidos y la conversión normal.
+El nuevo kernel arrancó en TCG. Esto no demuestra precisión del reloj.
+El [estado de upstream](documentation/upstream/README.md) se revisó sin
+cambiar las propuestas existentes.
+
+## Próximo hito
+
+Medir por separado dirección, máscara y estado del enlace de `eth0` en una VM
+desechable. La corrección de `ifconfig` requiere comprobar permisos y errores,
+no solo aceptar la llamada. Para cerrar el caso se debe leer de vuelta
+`10.0.2.17/24`, ejecutar los controles negativos sin cambiar el estado,
+mantener verdes netlink y HTTP, e incorporar la regresión a `make verify`.
+No se considera cerrado con la dirección de inicio ni usando un fallback a
+netlink.
+
+## Bitácora histórica
+
+El arranque interactivo y las tres ejecuciones antiguas se anotaron en KVM.
+La repetición de diciembre usó TCG. En particular, el extracto de noviembre
+solo conserva el marcador, no los 12 latidos. La hipótesis inicial de H-08
+sobre el temporizador quedó descartada al encontrar H-12. El registro del
+4 de diciembre de Git 2.53.0 no aparece en su extracto dinámico; la nueva
+medición de Git usa el ejecutable Debian de la tabla anterior.
 
 ## Entorno verificado (2026-11-30)
 
@@ -26,7 +57,7 @@
 | `/dev/kvm` existe pero el usuario no está en el grupo `kvm` | `ls -l /dev/kvm` + test de lectura |
 | Red hacia GitHub y crates.io funciona desde WSL | `git ls-remote` |
 
-## Componentes
+## Componentes (registro histórico)
 
 | Componente | Estado | Evidencia |
 |---|---|---|
@@ -35,7 +66,7 @@
 | Investigación de ecosistema | en curso (subagentes) | `research/` |
 | Toolchain kernel en WSL | en curso | `make setup` |
 | Arranque verificable en QEMU | **validado** (3/3 `make boot` PASS) |
-| PID 1 | **estable 60 s** (12/12 latidos, sin reinicios) | `tests/evidence/boot-2026-11-30.txt` |
+| PID 1 | Marcador de arranque y shell. La prueba de 60 s se registra aparte | `tests/evidence/boot-2026-11-30.txt` |
 
 
 ## Incidente 0001 (2026-11-30)
@@ -55,7 +86,7 @@ bundle de `D:\WSL-backup`.
 | Rust + nightly-2026-11-16 (pin de Asterinas) + nightly | `rustup toolchain list` |
 | Repo restaurado desde bundle | `git log` |
 
-## Errores conocidos
+## Errores conocidos en noviembre
 
 1. `/dev/kvm` sin permisos para el usuario → QEMU iría por TCG (10-50x más lento). Pendiente:
    `sudo usermod -aG kvm $USER` + reinicio de sesión WSL.
@@ -107,7 +138,7 @@ Lo que **no** está validado todavía:
 `make boot` ejecutado **3 veces consecutivas: PASS 3/3** (2026-11-30 20:12). Cada ejecución
 reconstruye initramfs + ISO y arranca en QEMU hasta el marcador.
 
-## Cómo reproducir
+## Reproducción original en WSL (noviembre)
 
 ```bash
 wsl -d Ubuntu -- bash -lc 'cd ~/rinux && make setup && make build && make boot'
@@ -177,7 +208,7 @@ El único hueco observado es `rseq` (334), que glibc tolera.
 | /bin/true, /bin/echo (coreutils) | rc=0 |
 | /bin/dash (shell POSIX dinámica) | rc=0 |
 | python3 + stdlib | print(1) -> 1, rc=0 |
-| **git --version** | **git version 2.53.0, rc=0** |
+| **git --version** | Anotación de entonces: Git 2.53.0. No consta en el extracto de esa fecha |
 | python3 -m http.server | arranca y hace bind; el TCP desde el host no llega (curl 56) |
 
 Hallazgos de red: H-13 (netlink RTM_NEWADDR cuelga al llamante) y H-14 (virtio-net solo
@@ -220,15 +251,3 @@ El bind wildcard fallaba en tres capas (arreglo en patches/0004, 3 ficheros):
 3. smoltcp recibia listen_endpoint con addr=Some(0.0.0.0) y su accepts() solo casa dst==0.0.0.0; ahora, si la direccion es unspecified, se escucha solo por puerto (addr=None).
 
 Validado: servidor python bindeando 0.0.0.0:8000 recibe curl del host (rc=0, HTTP_BODY_OK, primer intento). Limitacion declarada: el puerto wildcard queda registrado solo en la interfaz elegida, no en loopback.
-
-## Siguiente objetivo
-
-1. Causa raíz de H-08 (`procfs` mata al llamante) — es el bloqueo real para LTP y herramientas.
-2. Vendorizar la base con `kernel/base.lock` + `patches/` (en curso).
-3. Pipeline local de CI (`scripts/ci.sh`): setup + build + boot + estabilidad.
-
-## Pruebas ejecutadas
-
-| Fecha | Prueba | Resultado |
-|---|---|---|
-| 2026-11-30 | preflight de entorno | OK (salvo kvm y PATH, documentados) |

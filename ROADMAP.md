@@ -1,14 +1,14 @@
 # ROADMAP
 
 Cada hito tiene un **criterio de aceptación verificable**. Un hito solo se marca [x] cuando existe
-evidencia ejecutada en `PROJECT_STATE.md` o en `tests/artifacts/`.
+evidencia ejecutada en [PROJECT_STATE](PROJECT_STATE.md) o en [tests/evidence](tests/evidence/README.md).
 
 ## Fase 0 — Investigación y decisión (en curso)
 
 - [x] Inspección del entorno real (hardware, toolchains, discos, virtualización).
 - [x] Investigación de ecosistema (`research/`: Asterinas, landscape, ABI, skill migración).
 - [x] ADR-0001: estrategia **D** (base Asterinas + capas propias).
-- [ ] ADR-0002: licencia del proyecto y política de reutilización (MPL-2.0 vs GPL-2.0-only).
+- [ ] Ratificación de [ADR-0002](documentation/adr/0002-licencia.md), propuesta ya escrita.
 - [ ] ADR-0003: política de compatibilidad (qué garantizamos y qué no).
 - [ ] Ratificación del usuario de ADR-0001.
 
@@ -16,20 +16,21 @@ evidencia ejecutada en `PROJECT_STATE.md` o en `tests/artifacts/`.
 
 ## Fase 1 — Base reproducible
 
-- [x] Toolchain fijado y `make setup` idempotente.
-- [x] Build del kernel (1 m 33 s en este equipo).
+- [x] Toolchain fijado por la base y comprobado por el preflight.
+- [ ] Revalidar `make setup` dos veces en un host vacío.
+- [x] Compilación del kernel en la base fijada. El tiempo con caché no sirve de referencia de rendimiento.
 - [x] ISO propia con GRUB y consola serie.
-- [ ] **Primer arranque verificado**: consola con `RINUX_BOOT_COMPLETE` y shell de initramfs.
-      *(bloqueado por H-05 de `research/hallazgos-base-asterinas.md`; workaround en curso)*
-- [ ] `make boot` verde en CI local (script, no manual).
+- [x] Primer arranque verificado con consola serie y shell de initramfs en KVM.
+- [x] `make boot` y `make stability` verdes en CI local TCG.
 - [ ] Baseline de arranque registrado (tiempo hasta marcador, RAM usada).
 
 **Criterio de salida:** `make boot` imprime PASS de forma reproducible 3 veces seguidas.
 
 ## Fase 2 — Vendorización de la base
 
-- [ ] Base fijada por commit bajo `kernel/base/` (`git subtree` o submódulo) con espejo local.
-- [ ] `patches/` con los parches propios (empezando por el fix de H-05).
+- [x] Base y vDSO fijados en `kernel/base.lock`, checkouts externos verificados antes del build.
+- [ ] Evaluar el espejo local sin convertir la base en una copia dentro del repo.
+- [x] Cinco parches de Rinux comprobados por `make verify-base`.
 - [ ] Script `scripts/sync-base.sh` que actualiza la base y reaplica parches.
 - [ ] `make lint` y `make test` sobre la base vendorizada.
 
@@ -39,8 +40,9 @@ evidencia ejecutada en `PROJECT_STATE.md` o en `tests/artifacts/`.
 
 - [ ] LTP (subconjunto) ejecutado; tasa de éxito publicada en `COMPATIBILITY.md`.
 - [ ] gVisor syscall tests ejecutados.
-- [ ] Lista de syscalls implementadas vs. fallidas (no "soportadas" sin test).
-- [ ] Test diferencial contra Linux para 20 llamadas clave.
+- [x] Inventario de la sonda con números directos, otras llamadas observadas y avisos sin implementar.
+- [ ] Extender el inventario a los demás programas sin confundir despacho con conformidad.
+- [x] Test diferencial contra Linux para 20 llamadas clave, más 22 escenarios de comportamiento.
 
 **Criterio de salida:** número real de syscalls validadas y regresiones detectadas.
 

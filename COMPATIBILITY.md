@@ -1,86 +1,73 @@
-# COMPATIBILITY
+# Compatibilidad medida de Rinux
 
-> Solo se anota lo **medido**. Una casilla vacía significa "no probado", no "no funciona".
+**16 de diciembre de 2026.** La [evidencia](tests/evidence/README.md) procede
+de ejecuciones en Linux x86-64 y en máquinas virtuales QEMU TCG con el kernel de
+[la base fijada](kernel/base.lock). Un caso verde cubre el comportamiento
+probado, no todas las variantes de la llamada, aplicación o dispositivo.
 
-## Niveles
-
-| Nivel | Descripción | Estado |
+| Nivel | Resultado | Límite |
 |---|---|---|
-| L0 | Binario estático (musl/busybox), syscalls básicas | **parcial** — busybox ash corre, ejecuta `uname`, `cat`, `mount` |
-| L1 | Dinámico glibc (ld.so, libc.so.6) | **validado** — true, echo, dash, python3 (tests/evidence/dynlink-2026-12-04.txt) |
-| L2 | Threads reales, futex, señales, `clone` | no probado (se ve `SYS_CLONE`, `SYS_RT_SIGACTION`, `SYS_FUTEX` en traza) |
-| L3 | Navegador | fuera de alcance |
-| L4 | Contenedores | fuera de alcance |
+| L0, estático | BusyBox, 22 escenarios POSIX y 20 comprobaciones ABI directas | x86-64 LP64, initramfs efímero |
+| L1, dinámico | `true`, `echo`, `dash`, Git y Python con glibc | Pruebas puntuales, no paquetes completos ni un gestor de dependencias |
+| L2, hilos y sincronización | Parcial. Hay señales y procesos en la sonda | No se han certificado pthreads ni futex |
+| L3 y L4 | Sin validar | Navegador y contenedores fuera de este hito |
 
-## Evidencia actual (2026-11-30)
+## Qué comparan los 42 casos
 
-- `/init` (busybox static) ejecuta y escribe en consola: `RINUX_BOOT_COMPLETE`.
-- Syscalls observadas en la traza del kernel durante el arranque del initramfs:
-  `READ, WRITE, OPENAT, CLOSE, FCNTL, DUP2, BRK, MMAP, MPROTECT, ARCH_PRCTL, SET_TID_ADDRESS,
-  SET_ROBUST_LIST, PRLIMIT64, GETRANDOM, READLINKAT, PRCTL, GETUID, CLONE, EXECVE, WAIT4,
-  RT_SIGACTION, RT_SIGPROCMASK, UNAME, MOUNT`.
-- Syscall **no implementada** observada: **334 (`rseq`)** → `WARN: Unimplemented syscall number: 334`.
-- `mount -t devtmpfs` funciona (`rc=0`); `mount -t proc` y `mount -t sysfs` devuelven 0 pero el
-  proceso llamante muere después (H-08 de `research/hallazgos-base-asterinas.md`).
+`make conformance` compila una vez la sonda estática, la ejecuta en Linux y
+empaqueta **ese mismo fichero** en la ISO del invitado. Cada lado debe cumplir
+el [manifiesto completo](tests/conformance/cases.txt), el resumen y los
+códigos de salida. Dos fallos iguales no son un acierto. En esta ejecución
+ambos dieron **42 PASS, 0 FAIL, 0 SKIP**.
 
-## Huecos conocidos
-
-| Hueco | Impacto | Nota |
-|---|---|---|
-| `rseq` (334) | glibc moderno lo usa al arrancar | warning, no fatal |
-| ~~`/proc/self/exe` apuntaba al script~~ | rompía busybox y cualquier binario que se re-ejecute | **corregido** por `patches/0002` (validado: `exe=/bin/busybox`, `EXE_OK`) |
-| Montaje de `/proc` y `/sys` | el init aún no los monta; `/dev` (devtmpfs) sí | pendiente de validar tras el arreglo de H-12 |
-| Enlazado dinámico | **resuelto** con binarios reales | pendiente empaquetado de dependencias |
-
-## Metodología (obligatoria)
-
-1. Ejecutar el binario en la imagen de pruebas.
-2. Registrar syscalls fallidas (`WARN: Unimplemented syscall`).
-3. Comparar comportamiento con Linux (misma versión de binario) en `tests/diff/`.
-4. Actualizar esta tabla solo con el resultado de (1)-(3).
-
-## Conformidad diferencial medida (2026-12-03)
-
-Mismo binario estático ejecutado en Linux (host) y en Rinux (QEMU), comparando resultado por
-prueba. Script: `make conformance`. Informe: `tests/evidence/conformance-20261203-1816.txt`.
-
-| Prueba | Linux | Rinux |
-|---|---|---|
-| file_rw, stat_size, mkdir_rmdir, rename, unlink | PASS | PASS |
-| getpid, fork_wait_exit, pipe_fork, dup2 | PASS | PASS |
-| chdir_getcwd, mmap_anon, nanosleep, signal_usr1, gettimeofday | PASS | PASS |
-| proc_self_exe (tras el parche 0002) | PASS | PASS |
-
-**Resultado: 15/15 PASS, 0 divergencias, 0 fallos.**
-
-Alcance honesto: binario estático, sin enlazado dinámico, sin hilos POSIX reales, sin red.
-Es un subconjunto de L0/L1, no LTP.
-
-## Limitación consciente: `rseq` (syscall 334)
-
-El dispatcher devuelve `ENOSYS`, que es exactamente lo que hace Linux cuando no soporta rseq y lo
-que glibc espera: desactiva rseq y sigue. **No se implementa a medias** porque una implementación
-parcial (registrar la estructura sin abortar en preempción) haría que glibc usara secciones
-críticas sin protección y corrompiera memoria de forma sutil. Requiere hooks del planificador
-(actualizar `cpu_id` y abortar al migrar); es una tarea propia, no un stub.
-
-## Aplicaciones reales y red (2026-12-04)
-
-| Programa | Resultado |
+| Grupo | Qué se comprueba |
 |---|---|
-| /bin/true, /bin/echo (coreutils) | rc=0 |
-| /bin/dash (shell POSIX dinámica) | rc=0 |
-| python3 + stdlib | print(1) -> 1, rc=0 |
-| git --version | git version 2.53.0, rc=0 |
-| python3 -m http.server | no llega a listen (getfqdn); servidor propio minimo: **funciona** (bind a IP concreta) |
+| [22 escenarios](tests/conformance/syscalls.c) | Ficheros y directorios, PID, fork y espera, pipes, descriptores, memoria anónima, temporizador, señal, tiempo, procfs y estados de error |
+| [20 números ABI x86-64](tests/conformance/abi.c) | `openat`, `write`, `lseek`, `read`, `pwrite64`, `pread64`, `fstat`, `ftruncate`, `dup`, `fcntl`, `dup2`, `close`, `mkdir`, `rename`, `getcwd`, `chdir`, `unlink`, `rmdir`, `pipe2`, `poll` |
 
-| Capacidad de red | Estado | Evidencia |
+Los escenarios y las llamadas se solapan. El [inventario](tests/evidence/abi-2026-12-16.json)
+cruza los veinte casos directos con el dispatcher de Rinux. Distingue las
+llamadas auxiliares vistas entre las marcas de la sonda y los avisos de toda
+la VM. Ver una entrada no prueba que cada opción esté implementada. No
+extrapolamos estos resultados a LTP, gVisor o al catálogo completo de Linux.
+
+### `rseq` (334)
+
+El invitado avisa de que la llamada no está implementada. La base devuelve
+`ENOSYS`; las pruebas de glibc siguen funcionando sin esa optimización. No se
+declara soporte. Implementarla requiere coordinar el registro y las
+migraciones o interrupciones de secciones críticas con el planificador.
+
+## Arranque y aplicaciones
+
+| Comando | Resultado | Alcance |
 |---|---|---|
-| virtio-net (moderno) | PROB | eth0 con MAC 52:54:00:12:34:56 |
-| virtio-net (legacy / I/O BAR) | **BLOQ** | "virtio: I/O BAR is not supported" (H-14) |
-| IP por ioctl (ifconfig) | PROB | inet addr:10.0.2.15 |
-| IP por netlink (ip addr add) | **VAL** | sin cuelgue; duplicada EXCL -> EEXIST; IP nueva listada (2026-12-04) |
-| ruta por defecto (route add) | **FALLA** | rc=1 |
-| TCP extremo a extremo | **VAL** | curl host -> slirp -> servidor python invitado: HTTP_BODY_OK, rc=0 x2; pcap con handshake completo y checksums correctos |
+| `make boot` | PASS | Llega a `RINUX_BOOT_COMPLETE`, no mide estabilidad por sí solo |
+| `make stability` | PASS | Un inicio, cuatro montajes (`/proc`, `/sys`, `/dev`, `/tmp`), 12 latidos ordenados y marca final tras 60 s del invitado |
+| `make repro-procfs` | PASS | PID 1 sobrevive al montar procfs y dormir 3 s |
+| `make repro-exe` | PASS | El intérprete de `/init` se comprueba desde procfs |
+| `make dynlink` | PASS | Ejecuta los binarios dinámicos por ruta absoluta. Git 2.47.3 imprime la versión y CPython 3.13.5 devuelve `1`. No se prueban clones ni proyectos Python |
+| `make test-clock` | 5 PASS, solo host | Reproduce la aserción antigua y verifica la conversión acotada con los módulos Rust de la base. No certifica la calibración del TSC |
 
-Detalle, hipótesis y siguiente paso: research/network-http.md.
+## Red IPv4
+
+| Camino | Resultado | Alcance |
+|---|---|---|
+| `make repro-netlink` | PASS | BusyBox recibe EEXIST para `10.0.2.15/24`, asigna `10.0.2.16/24` y la ve en eth0. La interfaz mantiene un solo CIDR IPv4, no dos simultáneos |
+| `make net-http` | PASS | En otra VM comprueba la IP de partida, el loopback TCP y dos GET del host por virtio-net moderno. El servidor de sockets Python en `0.0.0.0:8000` responde 200 y cuerpo exacto en ambas |
+| `make repro-ifconfig` | **FALLO reproducido** | BusyBox intenta cambiar a `10.0.2.17/24` y recibe `SIOCSIFADDR: Inappropriate ioctl for device`. El comando termina con error. No forma parte de las comprobaciones verdes |
+
+El HTTP usa la dirección inicial. No acredita configuración por ioctl,
+publicación en Internet, resolución DNS ni el módulo `http.server` de CPython.
+El listener comodín usa la interfaz preferida; el loopback se comprueba con
+otro socket. Sigue sin validarse el registro en varias interfaces. El fallo
+de virtio legacy y la ruta por defecto del [informe de diciembre](research/network-http.md)
+no se volvieron a ensayar.
+
+## Cómo interpretar pruebas antiguas
+
+Los [extractos de diciembre](tests/evidence/README.md) conservan la comparación
+de 15 casos del día 3 y las sondas del día 4. La traza dinámica antigua no
+incluye Git ni identifica de forma inequívoca el ejecutable de `echo`.
+En la nueva se invoca explícitamente `/bin/echo-dyn`, no el builtin de la
+shell. El resultado actual no reescribe aquellas ejecuciones.

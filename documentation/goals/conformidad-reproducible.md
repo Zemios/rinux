@@ -24,10 +24,18 @@ idénticos o incluso dos ejecuciones vacías.
    [PROJECT_STATE](../../PROJECT_STATE.md), [matriz](../../COMPATIBILITY.md) y
    [README](../../README.md). Conservar los extractos anteriores con su fecha.
 
-## Hito posterior que exige un invitado real
+## Validación adicional en el invitado real
 
 Recompilar la base fijada con sus parches, arrancar en QEMU y obtener todos
 los casos en verde en ambas máquinas, junto con glibc, netlink y dos peticiones
 HTTP correctas. Guardar comandos, versión y huellas de los artefactos.
 Ni la referencia nativa ni el análisis de registros antiguos sustituyen esta
 validación. No se certifican escritorio, hardware físico ni paridad Linux.
+
+## Resultado del 16 de diciembre
+
+Cumplidos los cinco criterios y la verificación adicional en QEMU TCG.
+[Salidas de Linux y Rinux, inventario ABI, regresiones y alcance](../../tests/evidence/README.md).
+La prueba de HTTP ya no atribuye la IP inicial a `ifconfig`.
+El [siguiente objetivo](../../PROJECT_STATE.md#próximo-hito) separa el fallo
+real del ioctl del camino netlink que sí se ha medido.

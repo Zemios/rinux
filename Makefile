@@ -4,7 +4,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .NOTPARALLEL: verify-guest
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -59,6 +59,8 @@ repro-netlink: ## Exige EEXIST sin bloqueo y una dirección nueva visible
 	@bash scripts/repro.sh netlink-newaddr
 dynlink: ## Comprueba true, echo, dash, Git y Python dinámicos con glibc
 	@bash scripts/dynlink.sh
+net-http-stdlib: ## Prueba el módulo http.server de CPython con resolución local
+	@python3 -B scripts/run_guest.py net-http-stdlib
 net-http: ## HTTP extremo a extremo: curl del host contra python en el invitado
 	@bash scripts/net-http.sh
 verify-guest: test-runner conformance repro-procfs repro-exe dynlink repro-netlink net-http ## Pruebas sobre build/kernel.elf con QEMU

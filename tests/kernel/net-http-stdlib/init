@@ -1,0 +1,36 @@
+#!/bin/sh
+# Exercise the stock CPython module, not our raw socket probe. No external DNS.
+set -eu
+echo NET_STDLIB_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+echo 'hosts: files' > /etc/nsswitch.conf
+echo '127.0.0.1 localhost' > /etc/hosts
+echo HTTP_BODY_OK > /srv/index.html
+/usr/bin/python3 -Bu -m http.server 8000 --bind 0.0.0.0 --directory /srv > /tmp/server.log 2>&1 &
+server=$!
+# Keep the server output out of the protocol until each log line is complete.
+# The host has an independent deadline and verifies status + body twice.
+while ! grep -Fq 'Serving HTTP on 0.0.0.0 port 8000' /tmp/server.log; do
+    kill -0 "$server" || { cat /tmp/server.log; exit 1; }
+    sleep 2
+done
+echo NET_SERVER_UP
+while :; do
+    requests=$(grep -cF '"GET / HTTP/1.1" 200 -' /tmp/server.log) || [ "$?" = 1 ]
+    [ "$requests" -lt 2 ] || break
+    kill -0 "$server" || { cat /tmp/server.log; exit 1; }
+    sleep 2
+done
+# Python logs the response before the thread writes the body.
+sleep 2
+cat /tmp/server.log
+[ "$requests" = 2 ]
+echo NET_SERVED=2
+kill -TERM "$server"
+rc=0
+wait "$server" || rc=$?
+[ "$rc" = 143 ]
+echo NET_STDLIB_STOPPED

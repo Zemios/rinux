@@ -1,0 +1,38 @@
+# 2026-12-16 · CPython 3.13.5 · QEMU 10.0.13 TCG · q35 · 1 vCPU · 2 GiB · OVMF
+# RINUX_ACCEL=tcg RINUX_HTTP_PORT=18002 RINUX_TIMEOUT=900 make net-http-stdlib
+# /usr/bin/python3 -Bu -m http.server 8000 --bind 0.0.0.0 --directory /srv
+
+0b0577b98847c652b523e34d509a629cd54b21723b4624ad10c2f746054a8ba8  kernel.elf
+78c25227b7865864a5b6758c29a4a5f5b4713e3f32030f9debad9f21cb993df4  initramfs.cpio.gz
+ed41d1a52d628808f95f3fb0de2373ff636bb115205f38161ca7d311b6f6a830  rinux.iso
+2490cd26f73ccb60a3ce3564141980e5672ac86384034e656328929f8b3fc47a  serial.log
+2e2a3726d9635c284baa19f5bfc03e9ffccac012e788d3020d8c8f8d55919b39  response-1.txt
+2e2a3726d9635c284baa19f5bfc03e9ffccac012e788d3020d8c8f8d55919b39  response-2.txt
+
+# Puerto serie. Extracto sin ANSI. Dos TID distintos del mismo proceso atienden las peticiones.
+NET_STDLIB_START
+[   101.356] INFO  : [pid=6][tid=6][id=49][SYS_BIND]
+[   102.135] INFO  : [pid=6][tid=6][id=50][SYS_LISTEN]
+NET_SERVER_UP
+[   104.948] INFO  : [pid=6][tid=6][id=288][SYS_ACCEPT4]
+[   105.149] INFO  : [pid=6][tid=6][id=435][SYS_CLONE3]
+[   105.920] INFO  : [pid=6][tid=47][id=45][SYS_RECVFROM]
+[   106.467] INFO  : [pid=6][tid=47][id=44][SYS_SENDTO]
+[   106.532] INFO  : [pid=6][tid=47][id=44][SYS_SENDTO]
+[   106.671] INFO  : [pid=6][tid=6][id=288][SYS_ACCEPT4]
+[   107.218] INFO  : [pid=6][tid=6][id=435][SYS_CLONE3]
+[   107.841] INFO  : [pid=6][tid=50][id=45][SYS_RECVFROM]
+[   109.177] INFO  : [pid=6][tid=50][id=44][SYS_SENDTO]
+[   109.737] INFO  : [pid=6][tid=50][id=44][SYS_SENDTO]
+Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...
+10.0.2.2 - - [16/Dec/2026 08:23:12] "GET / HTTP/1.1" 200 -
+10.0.2.2 - - [16/Dec/2026 08:23:23] "GET / HTTP/1.1" 200 -
+NET_SERVED=2
+NET_STDLIB_STOPPED
+RINUX_PROBE_EXIT=0
+
+# Anfitrión
+QEMU: net-http-stdlib, tcg, cpus=1, ram=2G, timeout=900s
+HTTP 1: 200 HTTP_BODY_OK
+HTTP 2: 200 HTTP_BODY_OK
+PASS: Rinux net-http-stdlib (tcg)

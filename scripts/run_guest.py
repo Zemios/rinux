@@ -19,6 +19,7 @@ OVMF = Path(os.environ.get("RINUX_OVMF_DIR", "/usr/share/OVMF"))
 CODE = OVMF / "OVMF_CODE_4M.fd"
 VARS = OVMF / "OVMF_VARS_4M.fd"
 QEMU = "qemu-system-x86_64"
+HTTP_SUITES = ("net-http", "net-http-stdlib")
 
 
 class Blocked(Exception):
@@ -91,9 +92,9 @@ def requirements(suite):
     if not re.search(r"static(ally linked|-pie linked)", sp.check_output(
             ["file", "-Lb", BUSYBOX], text=True, env={**os.environ, "LC_ALL": "C"})):
         raise Blocked("the guest requires a static BusyBox")
-    if suite == "net-http":
+    if suite in HTTP_SUITES:
         require_tools("curl")
-    if suite in ("net-http", "dynamic-glibc"):
+    if suite in (*HTTP_SUITES, "dynamic-glibc"):
         require_tools("ldd")
 
 
@@ -127,11 +128,13 @@ def prepare(suite, work, report, probe):
         shutil.copy2(probe, root / "conformance")
     if suite == "net-http":
         shutil.copy2(ROOT / "tests/kernel/net-http/probe.py", root / "http-probe.py")
+    if suite == "net-http-stdlib":
+        (root / "srv").mkdir()
     if suite == "dynamic-glibc":
         for source, target in [("/bin/true", "bin/true"), ("/bin/echo", "bin/echo-dyn"),
                                ("/bin/dash", "bin/dash"), ("/usr/bin/git", "usr/bin/git")]:
             dynamic_binary(root, source, target)
-    if suite in ("net-http", "dynamic-glibc"):
+    if suite in (*HTTP_SUITES, "dynamic-glibc"):
         dynamic_binary(root, "/usr/bin/python3", "usr/bin/python3")
         stdlib = sp.check_output(["/usr/bin/python3", "-ISc",
                                  "import sysconfig; print(sysconfig.get_path('stdlib'))"], text=True).strip()
@@ -183,9 +186,9 @@ def guest(suite, work, report, image, mode):
         if directory:
             command += ["-L", directory]
     port = None
-    if suite in ("netlink-newaddr", "ifconfig-addr", "net-http"):
+    if suite in ("netlink-newaddr", "ifconfig-addr", *HTTP_SUITES):
         network = "user,id=n0,restrict=on"
-        if suite == "net-http":
+        if suite in HTTP_SUITES:
             port = int(os.environ.get("RINUX_HTTP_PORT", "18000"))
             if not 1024 <= port <= 65535:
                 raise ValueError("RINUX_HTTP_PORT must be between 1024 and 65535")

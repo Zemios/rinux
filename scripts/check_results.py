@@ -22,6 +22,7 @@ EXPECTED = {
         "DYN_START", "DYN_TRUE_OK", "DYN_ECHO_OK", "DYN_DASH_OK",
         "DYN_GIT_OK", "DYN_PYTHON_OK", "DYN_END",
     ),
+    "net-http-stdlib": ("NET_STDLIB_START", "NET_SERVER_UP", "NET_SERVED=2", "NET_STDLIB_STOPPED"),
     "net-http": (
         "NET_START", "NET_ADDRESS_OK", "NET_LOOPBACK_OK", "NET_SERVER_UP",
         "NET_SERVED=2", "NET_END",

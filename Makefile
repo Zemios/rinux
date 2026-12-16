@@ -4,7 +4,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .NOTPARALLEL: verify-guest
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -12,6 +12,8 @@ setup: ## Instala toolchain, dependencias, base fijada y parches (idempotente)
 	@bash scripts/setup.sh
 doctor: ## Verifica el entorno
 	@bash scripts/doctor.sh
+verify-base: ## Exige los commits de Asterinas y vDSO y la presencia de los parches
+	@bash scripts/base.sh check
 base: ## Muestra el estado de la base vendorizada y sus parches
 	@bash scripts/base.sh status
 build: ## Compila initramfs + kernel (make image genera la ISO)
@@ -33,7 +35,9 @@ image: ## Genera la ISO arrancable
 	@bash scripts/run.sh image
 clean: ## Limpia artefactos de build
 	@bash scripts/run.sh clean
-ci: ## Verificación completa: build + arranque + estabilidad
+verify: ci ## Desde la base fijada hasta la prueba HTTP, sin ocultar fallos
+	@$(MAKE) verify-guest
+ci: ## Entorno, base, reloj, build, arranque y estabilidad
 	@bash scripts/ci.sh
 repro-procfs: ## Reproduce H-08 (procfs + sleep). Debe imprimir PASS
 	@bash scripts/repro.sh procfs-sleep

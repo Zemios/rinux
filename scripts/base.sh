@@ -5,11 +5,12 @@
 #   scripts/base.sh apply     aplica patches/*.patch en orden
 #   scripts/base.sh revert    revierte los parches (deja la base limpia)
 #   scripts/base.sh status    muestra commit real, parches aplicados y desviación
+#   scripts/base.sh check     exige commits de la base y del vDSO y todos los parches
 #   scripts/base.sh verify    fetch + apply + comprobación de que aplica limpio
 set -uo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
 
-RINUX_HOME="${RINUX_HOME:-$HOME/rinux}"
+RINUX_HOME="${RINUX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 LOCK="$RINUX_HOME/kernel/base.lock"
 BASE="${RINUX_BASE:-$(sed -n 's/^path *= *"\(.*\)"/\1/p' "$LOCK" | head -1)}"
 BASE="${BASE/#\~/$HOME}"
@@ -19,6 +20,7 @@ VDSO_URL=$(sed -n 's/^url *= *"\(.*\)"/\1/p' "$LOCK" | sed -n '2p')
 VDSO_COMMIT=$(sed -n 's/^commit *= *"\(.*\)"/\1/p' "$LOCK" | sed -n '2p')
 VDSO_PATH=$(sed -n 's/^path *= *"\(.*\)"/\1/p' "$LOCK" | sed -n '2p')
 VDSO_PATH="${VDSO_PATH/#\~/$HOME}"
+VDSO_PATH="${VDSO_LIBRARY_DIR:-$VDSO_PATH}"
 
 die() { echo "FALLO: $*" >&2; exit 1; }
 
@@ -34,15 +36,20 @@ do_fetch() {
         echo "  clonando $URL -> $BASE"
         git clone -q "$URL" "$BASE" || die "clonar base"
     fi
-    ( cd "$BASE" && git fetch -q origin "$COMMIT" 2>/dev/null || true
-      git checkout -q "$COMMIT" || die "checkout $COMMIT" )
+    if ! git -C "$BASE" cat-file -e "$COMMIT^{commit}" 2>/dev/null; then
+        git -C "$BASE" fetch -q origin "$COMMIT" || die "fetch $COMMIT"
+    fi
+    git -C "$BASE" checkout -q "$COMMIT" || die "checkout $COMMIT"
     echo "  base en $COMMIT"
 
     if [ ! -d "$VDSO_PATH/.git" ]; then
         mkdir -p "$(dirname "$VDSO_PATH")"
         git clone -q "$VDSO_URL" "$VDSO_PATH" || die "clonar vdso"
     fi
-    ( cd "$VDSO_PATH" && git checkout -q "$VDSO_COMMIT" ) || die "checkout vdso"
+    if ! git -C "$VDSO_PATH" cat-file -e "$VDSO_COMMIT^{commit}" 2>/dev/null; then
+        git -C "$VDSO_PATH" fetch -q origin "$VDSO_COMMIT" || die "fetch vdso"
+    fi
+    git -C "$VDSO_PATH" checkout -q "$VDSO_COMMIT" || die "checkout vdso"
     echo "  vdso en $VDSO_COMMIT"
 }
 
@@ -71,6 +78,20 @@ do_revert() {
     done
 }
 
+do_check() {
+    local p
+    [[ "$COMMIT" =~ ^[0-9a-f]{40}$ && "$VDSO_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "lock incompleto"
+    [[ "$(git -C "$BASE" rev-parse HEAD)" == "$COMMIT" ]] || die "HEAD de Asterinas distinto del lock"
+    [[ "$(git -C "$VDSO_PATH" rev-parse HEAD)" == "$VDSO_COMMIT" ]] || die "HEAD del vDSO distinto del lock"
+    patch_files >/dev/null || die "lista de parches vacía"
+    while IFS= read -r p; do
+        git -C "$BASE" apply --reverse --check "$RINUX_HOME/$p" >/dev/null 2>&1 ||
+            die "parche ausente o incompatible: $p"
+        echo "  [aplicado] $p"
+    done < <(patch_files)
+    echo "  commits y parches del lock comprobados"
+}
+
 do_status() {
     cd "$BASE" || die "no existe la base: $BASE"
     echo "  ruta:      $BASE"
@@ -94,6 +115,7 @@ case "${1:-}" in
     apply)  do_apply ;;
     revert) do_revert ;;
     status) do_status ;;
-    verify) do_fetch; do_apply; do_status ;;
-    *) echo "uso: scripts/base.sh <fetch|apply|revert|status|verify>" >&2; exit 2 ;;
+    check)  do_check ;;
+    verify) do_fetch; do_apply; do_check; do_status ;;
+    *) echo "uso: scripts/base.sh <fetch|apply|revert|status|check|verify>" >&2; exit 2 ;;
 esac

@@ -1,31 +1,20 @@
 #!/usr/bin/env bash
-# Verificación completa del proyecto en un comando. Falla si cualquier paso falla.
-set -uo pipefail
-RINUX_HOME="${RINUX_HOME:-$HOME/rinux}"
-cd "$RINUX_HOME" || exit 1
-FAILED=""
+# Never validate a stale image after a failed doctor, patch check or build.
+set -euo pipefail
+export RINUX_HOME="${RINUX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+cd "$RINUX_HOME"
 
 step() {
-  printf '\n=== %s ===\n' "$1"
+    local label=$1
+    shift
+    printf '\n=== %s ===\n' "$label"
+    "$@" || { echo "CI: FAIL ($label)" >&2; exit 1; }
 }
 
-step "1/4 entorno"
-bash scripts/doctor.sh || FAILED="$FAILED doctor"
-
-step "2/4 build (initramfs + kernel + ISO)"
-bash scripts/run.sh build || FAILED="$FAILED build"
-
-step "3/4 arranque (marcador)"
-bash scripts/run.sh boot || FAILED="$FAILED boot"
-
-step "4/4 estabilidad de PID 1 (60 s)"
-bash scripts/stability.sh || FAILED="$FAILED stability"
-
-echo
-echo "=================================="
-if [ -z "$FAILED" ]; then
-  echo "CI: PASS (doctor, build, boot, stability)"
-  exit 0
-fi
-echo "CI: FAIL en:$FAILED"
-exit 1
+step doctor bash scripts/doctor.sh
+step base bash scripts/base.sh check
+step clock bash scripts/test-clock.sh
+step build bash scripts/run.sh build
+step boot bash scripts/run.sh boot
+step stability bash scripts/stability.sh
+echo "CI: PASS (doctor, base, clock, build, boot, stability)"

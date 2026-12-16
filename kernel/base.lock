@@ -26,4 +26,5 @@ files = [
     "patches/0004-wildcard-bind.patch",
     "patches/0005-tsc-coeff-window.patch",
     "patches/0006-ifconfig-ipv4-ioctls.patch",
+    "patches/0007-bind-current-ipv4.patch",
 ]

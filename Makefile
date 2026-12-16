@@ -53,7 +53,7 @@ conformance: ## Conformidad diferencial Linux vs Rinux (mismo binario)
 	@bash scripts/conformance.sh
 repro-exe: ## Verifica el intérprete de /proc/self/exe en un script
 	@bash scripts/repro.sh proc-self-exe
-repro-ifconfig: ## Diagnóstico independiente de SIOCSIFADDR, no da por buena la IP preexistente
+repro-ifconfig: ## Prueba ifconfig, máscara, permisos y bind a la nueva IP en QEMU
 	@bash scripts/repro.sh ifconfig-addr
 repro-netlink: ## Exige EEXIST sin bloqueo y una dirección nueva visible
 	@bash scripts/repro.sh netlink-newaddr
@@ -63,7 +63,7 @@ net-http-stdlib: ## Prueba el módulo http.server de CPython con resolución loc
 	@python3 -B scripts/run_guest.py net-http-stdlib
 net-http: ## HTTP extremo a extremo: curl del host contra python en el invitado
 	@bash scripts/net-http.sh
-verify-guest: test-runner conformance repro-procfs repro-exe dynlink repro-netlink net-http ## Pruebas sobre build/kernel.elf con QEMU
+verify-guest: test-runner conformance repro-procfs repro-exe dynlink repro-netlink repro-ifconfig net-http ## Pruebas sobre build/kernel.elf con QEMU
 	@echo "PASS: Rinux guest suite"
 state: ## Resumen del estado verificable
 	@bash scripts/state.sh

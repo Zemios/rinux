@@ -1,0 +1,46 @@
+diff --git a/kernel/core/src/net/route/mod.rs b/kernel/core/src/net/route/mod.rs
+--- a/kernel/core/src/net/route/mod.rs
++++ b/kernel/core/src/net/route/mod.rs
+@@ -246,14 +246,23 @@
+             let entry = IPV4_ROUTE_MANAGER
+                 .get()
+                 .unwrap()
+-                .lookup_in_local_table(&RouteLookupKey::new(address))
++                .lookup_in_local_table(&RouteLookupKey::new(address));
++            // The route tables are seeded at boot. An IPv4 CIDR can change
++            // after boot, so a cached entry is only a hint, not ownership.
++            if let Some(entry) = entry
++                && owns_bind_address(entry.output_iface().as_ref(), address)
++            {
++                return Ok(entry.output_iface().clone());
++            }
++            return iface::iter_all_ifaces()
++                .find(|iface| owns_bind_address(iface.as_ref(), address))
++                .cloned()
+                 .ok_or_else(|| {
+                     errno!(
+                         EADDRNOTAVAIL,
+-                        "the address is not available from the local machine",
++                        "the address is not available from the local machine"
+                     )
+-                })?;
+-            (entry.type_(), entry.output_iface().clone())
++                });
+         }
+         IpAddress::Ipv6(address) => {
+             let entry = IPV6_ROUTE_MANAGER
+@@ -282,6 +291,14 @@
+     Ok(iface)
+ }
+
++fn owns_bind_address(iface: &Iface, address: Ipv4Address) -> bool {
++    iface.ipv4_cidr().is_some_and(|cidr| {
++        cidr.address() == address
++            || cidr.broadcast() == Some(address)
++            || (iface.type_() == InterfaceType::LOOPBACK && cidr.contains_addr(&address))
++    })
++}
++
+ /// Returns whether an endpoint is an IPv4 broadcast destination.
+ ///
+ /// IPv6 does not define broadcast addresses,

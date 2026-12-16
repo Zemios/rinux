@@ -41,12 +41,16 @@ def fingerprint(path, report):
         print(f"{digest.hexdigest()}  {path.name}", file=output)
 
 
-def reference(work, report):
+def build_probe(target, *sources):
     require_tools("gcc")
-    probe = work / "conformance"
     sp.run(["gcc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
-            "-o", probe, ROOT / "tests/conformance/syscalls.c",
-            ROOT / "tests/conformance/abi.c"], check=True)
+            "-o", target, *sources], check=True)
+
+
+def reference(work, report):
+    probe = work / "conformance"
+    build_probe(probe, ROOT / "tests/conformance/syscalls.c",
+                ROOT / "tests/conformance/abi.c")
     fingerprint(probe, report)
     log = report / "linux.log"
     with log.open("wb") as stream:
@@ -126,6 +130,10 @@ def prepare(suite, work, report, probe):
     (root / "init").chmod(0o755)
     if probe:
         shutil.copy2(probe, root / "conformance")
+    if suite == "ifconfig-addr":
+        target = root / "ifconfig-probe"
+        build_probe(target, ROOT / "tests/kernel/ifconfig-addr/probe.c")
+        fingerprint(target, report)
     if suite == "net-http":
         shutil.copy2(ROOT / "tests/kernel/net-http/probe.py", root / "http-probe.py")
     if suite == "net-http-stdlib":

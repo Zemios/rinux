@@ -1,11 +1,16 @@
 # Red y HTTP sobre Rinux (2026-12-04)
 
+> **Nota del 16 de diciembre.** Esta bitácora recoge intentos sucesivos.
+> Los [resultados actuales](../COMPATIBILITY.md) separan HTTP sobre la IP
+> inicial, cambio de dirección por netlink y cambio por ioctl. Este último
+> **falla**. Los intentos fallidos del día 4 no son la salida del runner actual.
+
 ## Lo que funciona
 
 | Paso | Resultado | Evidencia |
 |---|---|---|
 | Dispositivo virtio-net detectado | **sí** (solo virtio moderno) | `2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> link/ether 52:54:00:12:34:56» |
-| Configurar IP con ioctl | **sí** | `inet addr:10.0.2.15 Bcast:10.0.2.255 Mask:255.255.255.0» |
+| Ver la IP inicial (no acredita escritura por ioctl) | sí | `inet addr:10.0.2.15 Bcast:10.0.2.255 Mask:255.255.255.0» |
 | Subir el enlace | sí | `ip link set eth0 up» → rc=0 |
 | Python http.server arranca y hace bind | **sí** | `HTTP_SERVER_UP» a los 14 s; SYS_BIND + SYS_GETSOCKNAME |
 
@@ -23,8 +28,8 @@
 timeout: el kernel acepta la petición (SYS_SENDMSG) y nunca envía la respuesta. Para un init, esto
 es fatal (PID 1 se queda colgado).
 
-Mitigación aplicada en el test: usar `ifconfig» (ioctls SIOCSIFADDR/SIOCSIFNETMASK), que sí
-funciona.
+Se intentó usar `ifconfig` en vez de netlink. No se comprobó el retorno de la orden.
+La IP ya estaba presente, por lo que esa observación no demuestra soporte de escritura.
 
 Consecuencia para el proyecto: cualquier herramienta moderna (`ip», NetworkManager, systemd-networkd)
 usa netlink. **Hasta que RTM_NEWADDR responda, la configuración de red estándar de Linux no funciona.**
@@ -57,7 +62,7 @@ make build          # kernel + ISO base
 bash scripts/net-http.sh
 ```
 
-Salida esperada hoy: `RESULTADO: FAIL» con `HTTP_SERVER_UP» presente y `curl_rc=56».
+Salida histórica de aquel intento: `RESULTADO: FAIL» con `HTTP_SERVER_UP» presente y `curl_rc=56».
 
 ---
 

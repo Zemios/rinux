@@ -1,0 +1,288 @@
+diff --git a/kernel/core/src/net/socket/ip/ioctl.rs b/kernel/core/src/net/socket/ip/ioctl.rs
+--- a/kernel/core/src/net/socket/ip/ioctl.rs
++++ b/kernel/core/src/net/socket/ip/ioctl.rs
+@@ -1,18 +1,31 @@
+ // SPDX-License-Identifier: MPL-2.0
+
+-use aster_bigtcp::{iface::InterfaceFlags, wire::Ipv4Address};
++use aster_bigtcp::{
++    iface::InterfaceFlags,
++    wire::{Ipv4Address, Ipv4Cidr},
++};
+
+-use crate::{dispatch_ioctl, net::socket::util::ioctl::CIfReq, prelude::*, util::ioctl::RawIoctl};
++use crate::{
++    dispatch_ioctl,
++    net::socket::util::{ioctl::CIfReq, require_net_admin},
++    prelude::*,
++    util::ioctl::RawIoctl,
++};
+
+ mod ioctl_defs {
+     use super::CIfReq;
+-    use crate::{ioc, util::ioctl::InOutData};
++    use crate::{
++        ioc,
++        util::ioctl::{InData, InOutData},
++    };
+
+     // Reference: <https://elixir.bootlin.com/linux/v7.1/source/include/uapi/linux/sockios.h#L62>.
+     pub(super) type GetIfAddr    = ioc!(SIOCGIFADDR,    0x8915, InOutData<CIfReq>);
++    pub(super) type SetIfAddr    = ioc!(SIOCSIFADDR,    0x8916, InData<CIfReq>);
+     pub(super) type GetIfDstAddr = ioc!(SIOCGIFDSTADDR, 0x8917, InOutData<CIfReq>);
+     pub(super) type GetIfBrdAddr = ioc!(SIOCGIFBRDADDR, 0x8919, InOutData<CIfReq>);
+     pub(super) type GetIfNetmask = ioc!(SIOCGIFNETMASK, 0x891B, InOutData<CIfReq>);
++    pub(super) type SetIfNetmask = ioc!(SIOCSIFNETMASK, 0x891C, InData<CIfReq>);
+ }
+
+ pub(super) fn ipv4_ioctl(raw_ioctl: RawIoctl) -> Result<i32> {
+@@ -28,6 +41,25 @@
+                 .address();
+             ifreq.set_sockaddr_ipv4(ipv4_addr);
+             cmd.write(&ifreq)?;
++            Ok(0)
++        }
++        cmd @ SetIfAddr => {
++            require_net_admin()?;
++            let ifreq = cmd.read()?;
++            let iface = ifreq.get_iface_by_name()?;
++            let addr = ifreq.sockaddr_ipv4()?;
++            if addr.is_unspecified() {
++                return Err(errno!(
++                    EOPNOTSUPP,
++                    "removing an IPv4 address is not supported"
++                ));
++            }
++            if addr.is_broadcast() || addr.is_multicast() {
++                return Err(errno!(EINVAL, "expected a unicast IPv4 address"));
++            }
++            iface
++                .update_existing_ipv4_cidr(|cidr| Ipv4Cidr::new(addr, cidr.prefix_len()))
++                .ok_or_else(|| errno!(EADDRNOTAVAIL, "no IPv4 address found"))?;
+             Ok(0)
+         }
+         cmd @ GetIfDstAddr => {
+@@ -68,6 +100,20 @@
+             cmd.write(&ifreq)?;
+             Ok(0)
+         }
++        cmd @ SetIfNetmask => {
++            require_net_admin()?;
++            let ifreq = cmd.read()?;
++            let iface = ifreq.get_iface_by_name()?;
++            let bits = ifreq.sockaddr_ipv4()?.to_bits();
++            let prefix = bits.leading_ones();
++            if bits.count_ones() != prefix {
++                return Err(errno!(EINVAL, "expected a contiguous IPv4 netmask"));
++            }
++            iface
++                .update_existing_ipv4_cidr(|cidr| Ipv4Cidr::new(cidr.address(), prefix as u8))
++                .ok_or_else(|| errno!(EADDRNOTAVAIL, "no IPv4 address found"))?;
++            Ok(0)
++        }
+         _ => Err(errno!(ENOTTY, "the socket ioctl command is unknown")),
+     })
+ }
+diff --git a/kernel/core/src/net/socket/util/ioctl.rs b/kernel/core/src/net/socket/util/ioctl.rs
+--- a/kernel/core/src/net/socket/util/ioctl.rs
++++ b/kernel/core/src/net/socket/util/ioctl.rs
+@@ -5,6 +5,8 @@
+     wire::{EthernetAddress, Ipv4Address},
+ };
+ use ostd::task::Task;
++
++use super::require_net_admin;
+
+ use crate::{
+     dispatch_ioctl,
+@@ -18,12 +20,16 @@
+
+ mod ioctl_defs {
+     use super::{CIfConf, CIfReq};
+-    use crate::{ioc, util::ioctl::InOutData};
++    use crate::{
++        ioc,
++        util::ioctl::{InData, InOutData},
++    };
+
+     // Reference: <https://elixir.bootlin.com/linux/v7.1/source/include/uapi/linux/sockios.h#L56>.
+     pub(super) type GetIfName       = ioc!(SIOCGIFNAME,     0x8910, InOutData<CIfReq>);
+     pub(super) type GetIfConf       = ioc!(SIOCGIFCONF,     0x8912, InOutData<CIfConf>);
+     pub(super) type GetIfFlags      = ioc!(SIOCGIFFLAGS,    0x8913, InOutData<CIfReq>);
++    pub(super) type SetIfFlags      = ioc!(SIOCSIFFLAGS,    0x8914, InData<CIfReq>);
+     pub(super) type GetIfMetric     = ioc!(SIOCGIFMETRIC,   0x891D, InOutData<CIfReq>);
+     pub(super) type GetIfMtu        = ioc!(SIOCGIFMTU,      0x8921, InOutData<CIfReq>);
+     pub(super) type GetIfHwAddr     = ioc!(SIOCGIFHWADDR,   0x8927, InOutData<CIfReq>);
+@@ -78,6 +84,18 @@
+             let iface = ifreq.get_iface_by_name()?;
+             ifreq.data = CIfReqData::new_flags(iface.flags().bits() as i16);
+             cmd.write(&ifreq)?;
++            Ok(0)
++        }
++        cmd @ SetIfFlags => {
++            require_net_admin()?;
++            let ifreq = cmd.read()?;
++            let iface = ifreq.get_iface_by_name()?;
++
++            // The link is provisioned at boot. Do not pretend to change it
++            // until the interface can really stop and resume packet I/O.
++            if *ifreq.data.flags() != iface.flags().bits() as i16 {
++                return Err(errno!(EOPNOTSUPP, "changing link flags is not supported"));
++            }
+             Ok(0)
+         }
+         cmd @ GetIfMetric => {
+@@ -265,7 +283,20 @@
+         self.data = CIfReqData::new_addr(socket_addr);
+     }
+
+-    pub(in crate::net::socket) fn get_iface_by_name(&mut self) -> Result<&'static Arc<Iface>> {
++    pub(in crate::net::socket) fn sockaddr_ipv4(&self) -> Result<Ipv4Address> {
++        let addr = self.data.addr();
++        if addr.family != CSocketAddrFamily::AF_INET as u16 {
++            return Err(errno!(EAFNOSUPPORT, "expected an IPv4 sockaddr"));
++        }
++        Ok(Ipv4Address::new(
++            addr.data[2],
++            addr.data[3],
++            addr.data[4],
++            addr.data[5],
++        ))
++    }
++
++    pub(in crate::net::socket) fn get_iface_by_name(&self) -> Result<&'static Arc<Iface>> {
+         iter_all_ifaces()
+             .find(|iface| iface.name() == &self.name)
+             .ok_or_else(|| errno!(ENODEV, "no interface found"))
+diff --git a/kernel/core/src/net/socket/util/mod.rs b/kernel/core/src/net/socket/util/mod.rs
+--- a/kernel/core/src/net/socket/util/mod.rs
++++ b/kernel/core/src/net/socket/util/mod.rs
+@@ -21,3 +21,20 @@
+ pub(crate) use shutdown_cmd::SockShutdownCmd;
+ pub(crate) use socket_addr::SocketAddr;
+ pub(crate) use socket_timeout::SocketTimeout;
++
++use crate::{
++    prelude::*,
++    process::{UserNamespace, credentials::capabilities::CapSet, posix_thread::AsPosixThread},
++    security::lsm::hooks as lsm_hooks,
++};
++
++/// Network device administration in the initial network namespace.
++pub(super) fn require_net_admin() -> Result<()> {
++    let current = current_thread!();
++    let posix_thread = current.as_posix_thread().unwrap();
++    lsm_hooks::on_capable(lsm_hooks::CapableContext::new(
++        UserNamespace::get_init_singleton().as_ref(),
++        posix_thread,
++        CapSet::NET_ADMIN,
++    ))
++}
+diff --git a/kernel/core/src/net/socket/util/options.rs b/kernel/core/src/net/socket/util/options.rs
+--- a/kernel/core/src/net/socket/util/options.rs
++++ b/kernel/core/src/net/socket/util/options.rs
+@@ -10,7 +10,7 @@
+     NeedIfacePoll, TCP_RECV_BUF_LEN, TCP_SEND_BUF_LEN, UDP_RECV_PAYLOAD_LEN, UDP_SEND_PAYLOAD_LEN,
+ };
+
+-use super::{LingerOption, SocketTimeout};
++use super::{LingerOption, SocketTimeout, require_net_admin};
+ use crate::{
+     net::socket::{
+         netlink::NETLINK_DEFAULT_BUF_SIZE,
+@@ -23,8 +23,6 @@
+         unix::{CUserCred, UNIX_DATAGRAM_DEFAULT_BUF_SIZE, UNIX_STREAM_DEFAULT_BUF_SIZE},
+     },
+     prelude::*,
+-    process::{UserNamespace, credentials::capabilities::CapSet, posix_thread::AsPosixThread},
+-    security::lsm::hooks as lsm_hooks,
+     util::net::SockType,
+ };
+
+@@ -171,12 +169,12 @@
+                 socket_accept_conn.set(is_listening);
+             }
+             socket_sendbuf_force @ SendBufForce => {
+-                check_current_privileged()?;
++                require_net_admin()?;
+                 let send_buf = self.send_buf();
+                 socket_sendbuf_force.set(send_buf);
+             }
+             socket_recvbuf_force @ RecvBufForce => {
+-                check_current_privileged()?;
++                require_net_admin()?;
+                 let recv_buf = self.recv_buf();
+                 socket_recvbuf_force.set(recv_buf);
+             }
+@@ -254,7 +252,7 @@
+                 socket.set_pass_cred(*pass_cred);
+             }
+             socket_sendbuf_force @ SendBufForce => {
+-                check_current_privileged()?;
++                require_net_admin()?;
+                 let send_buf = socket_sendbuf_force.get().unwrap();
+                 if *send_buf <= MIN_SENDBUF {
+                     self.set_send_buf(MIN_SENDBUF);
+@@ -263,7 +261,7 @@
+                 }
+             }
+             socket_recvbuf_force @ RecvBufForce => {
+-                check_current_privileged()?;
++                require_net_admin()?;
+                 let recv_buf = socket_recvbuf_force.get().unwrap();
+                 if *recv_buf <= MIN_RECVBUF {
+                     self.set_recv_buf(MIN_RECVBUF);
+@@ -354,16 +352,6 @@
+     }
+ }
+
+-fn check_current_privileged() -> Result<()> {
+-    let current = current_thread!();
+-    let posix_thread = current.as_posix_thread().unwrap();
+-    lsm_hooks::on_capable(lsm_hooks::CapableContext::new(
+-        UserNamespace::get_init_singleton().as_ref(),
+-        posix_thread,
+-        CapSet::NET_ADMIN,
+-    ))
+-}
+-
+ fn check_priority(priority: i32) -> Result<()> {
+     const NORMAL_PRIORITY_RANGE: RangeInclusive<i32> = 0..=6;
+
+@@ -371,7 +359,7 @@
+         return Ok(());
+     }
+
+-    check_current_privileged()
++    require_net_admin()
+ }
+
+ pub(crate) const MIN_SENDBUF: u32 = 2304;
+diff --git a/kernel/libs/aster-bigtcp/src/iface/iface.rs b/kernel/libs/aster-bigtcp/src/iface/iface.rs
+--- a/kernel/libs/aster-bigtcp/src/iface/iface.rs
++++ b/kernel/libs/aster-bigtcp/src/iface/iface.rs
+@@ -108,6 +108,24 @@
+         self.common().ipv4_cidr()?.broadcast()
+     }
+
++    /// Changes an existing IPv4 CIDR without releasing the interface lock in between.
++    ///
++    /// The callback must be quick and must not acquire an interface lock. Returns
++    /// `None` if there is no IPv4 CIDR or the new CIDR could not be installed.
++    pub fn update_existing_ipv4_cidr(
++        &self,
++        update: impl FnOnce(Ipv4Cidr) -> Ipv4Cidr,
++    ) -> Option<()> {
++        let mut iface = self.common().interface();
++        let old = iface.ipv4_cidr()?;
++        let new = update(old);
++        if new.address().is_broadcast() || new.address().is_multicast() {
++            return None;
++        }
++        // Replacing an existing entry does not require more address slots.
++        (old == new || iface.set_ipv4_cidr(new)).then_some(())
++    }
++
+     /// Returns routes currently installed in the interface.
+     pub fn routes(&self) -> Vec<Route> {
+         self.common().routes()

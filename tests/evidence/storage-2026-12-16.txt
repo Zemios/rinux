@@ -1,0 +1,39 @@
+# 2026-12-16 · make storage-smoke · QEMU 10.0.13 TCG · q35, un vCPU, 2 GiB, OVMF
+# virtio-blk moderno + un archivo ext2 efímero de 16 MiB, sin disco del host
+
+# Límite reproducido con bloques de 1024 bytes antes de configurar la sonda de 4096
+Block size=1024 (log=0)
+DISK_WRITE_START
+mount: mounting /dev/vda on /mnt failed: Invalid argument
+RINUX_PROBE_EXIT=255
+
+# Bloques de 4096 antes de 0008. Los bytes se leían; el desmontaje intentaba escribir.
+DISK_READ_START
+DISK_MOUNTED_RO
+DISK_READ_EXACT
+umount: can't unmount /mnt: Input/output error
+RINUX_PROBE_EXIT=1
+
+# Bloques de 4096 con el parche 0008 y disco de lectura protegido por QEMU
+
+storage-write
+DISK_WRITE_START
+DISK_MOUNTED_RW
+DISK_WRITE_SYNCED
+DISK_WRITE_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+storage-read
+DISK_READ_START
+DISK_MOUNTED_RO
+DISK_WRITE_REFUSED
+DISK_READ_EXACT
+DISK_READ_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# SHA256 del disco. En la segunda VM no cambió.
+6d7ee2707dc9b572afa791f114762d912e17fa912d620c783b94d40d917c0123  formatted
+0f679b7bc7b8c41c89f2314097140c2016aca090ab26520badb0ff2d134acca6  storage-write
+0f679b7bc7b8c41c89f2314097140c2016aca090ab26520badb0ff2d134acca6  storage-read
+
+PASS: Rinux storage-smoke (tcg)

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Start with a new initramfs and the previous machine's now read-only disk.
+set -eu
+echo DISK_READ_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs tmpfs /tmp
+test -b /dev/vda
+mount -t ext2 -o ro /dev/vda /mnt
+echo DISK_MOUNTED_RO
+ls /mnt > /tmp/dir
+grep -qx record /tmp/dir
+if ( printf '%s\n' unexpected > /mnt/not-written ) 2> /tmp/readonly; then
+    echo "Unexpected write to a read-only mount" >&2
+    exit 1
+fi
+grep -Fq 'Read-only file system' /tmp/readonly
+echo DISK_WRITE_REFUSED
+printf 'Rinux ext2 persistence fixture\n' > /tmp/expected
+cmp /tmp/expected /mnt/record
+test ! -e /mnt/record.tmp
+echo DISK_READ_EXACT
+umount /mnt
+echo DISK_READ_UNMOUNTED

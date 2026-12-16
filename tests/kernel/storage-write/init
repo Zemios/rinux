@@ -1,0 +1,16 @@
+#!/bin/sh
+# Only attached to the temporary file created by the host storage runner.
+set -eu
+echo DISK_WRITE_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+test -b /dev/vda
+mount -t ext2 -o rw /dev/vda /mnt
+echo DISK_MOUNTED_RW
+test ! -e /mnt/record
+printf 'Rinux ext2 persistence fixture\n' > /mnt/record.tmp
+mv /mnt/record.tmp /mnt/record
+sync
+echo DISK_WRITE_SYNCED
+umount /mnt
+echo DISK_WRITE_UNMOUNTED

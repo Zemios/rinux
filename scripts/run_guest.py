@@ -22,6 +22,7 @@ CODE = OVMF / "OVMF_CODE_4M.fd"
 VARS = OVMF / "OVMF_VARS_4M.fd"
 QEMU = "qemu-system-x86_64"
 HTTP_SUITES = ("net-http", "net-http-stdlib")
+STORAGE_CASES = ("storage-write", "storage-read")
 
 
 class Blocked(Exception):
@@ -34,13 +35,17 @@ def require_tools(*tools):
         raise Blocked("missing tools: " + ", ".join(missing))
 
 
-def fingerprint(path, report):
+def sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as artifact:
         for chunk in iter(lambda: artifact.read(1024 * 1024), b""):
             digest.update(chunk)
+    return digest.hexdigest()
+
+
+def fingerprint(path, report):
     with (report / "SHA256SUMS").open("a", encoding="ascii") as output:
-        print(f"{digest.hexdigest()}  {path.name}", file=output)
+        print(f"{sha256(path)}  {path.name}", file=output)
 
 
 def build_probe(target, *sources):
@@ -132,6 +137,10 @@ def prepare(suite, work, report, probe):
     (root / "init").chmod(0o755)
     if probe:
         shutil.copy2(probe, root / "conformance")
+    if suite in STORAGE_CASES:
+        (root / "mnt").mkdir()
+        for applet in ("cmp", "ls", "mv", "sync", "umount"):
+            (root / "bin" / applet).symlink_to("busybox")
     if suite == "ifconfig-addr":
         target = root / "ifconfig-probe"
         build_probe(target, ROOT / "tests/kernel/ifconfig-addr/probe.c")
@@ -294,7 +303,7 @@ def shell(suite, work, report, mode):
         shell_smoke(command, report, timeout)
 
 
-def guest(suite, work, report, image, mode):
+def guest(suite, work, report, image, mode, disk=None):
     serial = report / "serial.log"
     serial.touch()
     command, cpus, memory = qemu_command(work, image, mode, f"file:{serial}")
@@ -309,6 +318,13 @@ def guest(suite, work, report, image, mode):
         command += ["-netdev", network, "-device", "virtio-net-pci,netdev=n0,disable-legacy=on,romfile="]
     else:
         command += ["-nic", "none"]
+
+    if disk is not None:
+        readonly = "on" if suite == "storage-read" else "off"
+        command += [
+            "-drive", f"if=none,id=rinux-disk,format=raw,cache=writethrough,readonly={readonly},file={disk}",
+            "-device", "virtio-blk-pci,drive=rinux-disk,disable-legacy=on,romfile=",
+        ]
 
     timeout = probe_timeout(mode)
     deadline = time.monotonic() + timeout
@@ -341,9 +357,41 @@ def guest(suite, work, report, image, mode):
     validate(serial.read_bytes().decode("utf-8", errors="replace"), suite)
 
 
+def storage_smoke(work, report, mode):
+    """Reuse only a newly created regular file in two isolated VMs."""
+    disk = work / "disk.ext2"
+    with disk.open("xb") as file:
+        file.truncate(16 * 1024 * 1024)
+    with (report / "mkfs.log").open("wb") as stream:
+        # The pinned ext2 implementation accepts only 4096-byte blocks.
+        sp.run([BUSYBOX, "mke2fs", "-F", "-b", "4096", "-L", "RINUX-TEST",
+                disk], check=True, stdout=stream, stderr=sp.STDOUT)
+    start = sha256(disk)
+    (report / "DISK_SHA256SUMS").write_text(f"{start}  formatted\n", encoding="ascii")
+    written = None
+    for suite in STORAGE_CASES:
+        scratch = work / suite
+        output = report / suite
+        scratch.mkdir()
+        output.mkdir()
+        image = prepare(suite, scratch, output, None)
+        guest(suite, scratch, output, image, mode, disk=disk)
+        result = sha256(disk)
+        with (report / "DISK_SHA256SUMS").open("a", encoding="ascii") as stream:
+            print(f"{result}  {suite}", file=stream)
+        if suite == "storage-write" and result == start:
+            raise ValueError("the guest did not persist changes to the disk image")
+        if suite == "storage-read" and (written is None or result != written):
+            raise ValueError("the read-only boot changed the disk image")
+        written = result
+        print(f"PASS: Rinux {suite} ({mode})", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=["reference", "conformance", "shell", "shell-smoke", *EXPECTED, *BOOT_RECORDS])
+    cases = [name for name in EXPECTED if name not in STORAGE_CASES]
+    parser.add_argument("suite", choices=["reference", "conformance", "shell", "shell-smoke",
+                                          "storage-smoke", *cases, *BOOT_RECORDS])
     suite = parser.parse_args().suite
     try:
         (ROOT / "build").mkdir(exist_ok=True)
@@ -358,6 +406,10 @@ def main():
                 return 0
             mode = acceleration()
             requirements(suite)
+            if suite == "storage-smoke":
+                storage_smoke(work, report, mode)
+                print(f"PASS: Rinux storage-smoke ({mode})")
+                return 0
             if suite in ("shell", "shell-smoke"):
                 shell(suite, work, report, mode)
                 print(f"PASS: Rinux {suite} ({mode})")

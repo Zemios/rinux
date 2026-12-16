@@ -6,7 +6,7 @@ from pathlib import Path
 
 CASES = Path(__file__).resolve().parents[1] / "tests/conformance/cases.txt"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-PROTOCOL = ("RINUX_PROBE_EXIT", "GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REPRO_", "DYN_", "NET_")
+PROTOCOL = ("RINUX_PROBE_EXIT", "GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REPRO_", "DYN_", "NET_", "DISK_")
 # Only protocol records are compared: QEMU also logs firmware and kernel messages.
 EXPECTED = {
     "procfs-sleep": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_SURVIVED"),
@@ -26,6 +26,13 @@ EXPECTED = {
     "dynamic-glibc": (
         "DYN_START", "DYN_TRUE_OK", "DYN_ECHO_OK", "DYN_DASH_OK",
         "DYN_GIT_OK", "DYN_PYTHON_OK", "DYN_END",
+    ),
+    "storage-write": (
+        "DISK_WRITE_START", "DISK_MOUNTED_RW", "DISK_WRITE_SYNCED", "DISK_WRITE_UNMOUNTED",
+    ),
+    "storage-read": (
+        "DISK_READ_START", "DISK_MOUNTED_RO", "DISK_WRITE_REFUSED",
+        "DISK_READ_EXACT", "DISK_READ_UNMOUNTED",
     ),
     "net-http-stdlib": ("NET_STDLIB_START", "NET_SERVER_UP", "NET_SERVED=2", "NET_STDLIB_STOPPED"),
     "net-http": (

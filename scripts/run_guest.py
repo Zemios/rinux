@@ -150,15 +150,10 @@ def prepare(suite, work, report, probe):
                                  "import sysconfig; print(sysconfig.get_path('stdlib'))"], text=True).strip()
         shutil.copytree(stdlib, root / stdlib.lstrip("/"), symlinks=True,
                         ignore=shutil.ignore_patterns("__pycache__", "dist-packages", "site-packages", "test"))
-    files = [".", *(str(item.relative_to(root)) for item in sorted(root.rglob("*")))]
-    # Keep both the archive and the firmware variable store outside the guest tree.
-    archive = work / "initramfs.cpio"
-    with archive.open("wb") as stream:
-        sp.run(["cpio", "--null", "-o", "-H", "newc", "--quiet", "--owner=0:0"], cwd=root,
-               input=b"\0".join(os.fsencode(name) for name in files) + b"\0", stdout=stream, check=True)
-    sp.run(["gzip", "-n", "-1", archive], check=True)
+    # Stage outside the guest tree, and normalize archive metadata.
     initrd = work / "initramfs.cpio.gz"
     image = work / "rinux.iso"
+    sp.run(["bash", ROOT / "scripts/pack-initramfs.sh", root, initrd], check=True)
     with (report / "image.log").open("wb") as stream:
         sp.run(["bash", ROOT / "scripts/build-iso.sh", image], check=True, stdout=stream, stderr=sp.STDOUT,
                env={**os.environ, "RINUX_HOME": str(ROOT), "KERNEL": str(KERNEL), "INITRD": str(initrd)})

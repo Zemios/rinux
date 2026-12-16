@@ -1,0 +1,11 @@
+# make test-initramfs con SOURCE_DATE_EPOCH fijo
+# Dos directorios temporales, umask distinto y un segundo entre compilaciones.
+# Se comprobó el contenido de etc/rinux-mode y que un timestamp inválido fallara sin sobrescribir.
+
+cfa5fd2d0bef29d8322009a530f7b28202fcc274563ea0d91f8d0b5be5a1eee6  a/initramfs.cpio.gz
+cfa5fd2d0bef29d8322009a530f7b28202fcc274563ea0d91f8d0b5be5a1eee6  b/initramfs.cpio.gz
+48bc4a743246538b435fb9772a7e3967ac744e3e1b2365a97e2d84b80977d4e0  b/shell.cpio.gz
+
+PASS: same initramfs bytes across time, path and umask; different shell mode
+PASS: Rinux shell-smoke (tcg)
+PASS: Rinux conformance (tcg)

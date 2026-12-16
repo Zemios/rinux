@@ -4,7 +4,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .NOTPARALLEL: verify-guest
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke test-initramfs
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -45,6 +45,8 @@ repro-procfs: ## Reproduce H-08 (procfs + sleep). Debe imprimir PASS
 	@bash scripts/repro.sh procfs-sleep
 conformance-host: ## Ejecuta la referencia estática Linux sin arrancar Rinux
 	@bash scripts/conformance.sh --host-only
+test-initramfs: ## Comprueba que el mismo initramfs produce el mismo SHA256
+	@bash scripts/test-initramfs.sh
 test-clock: ## Prueba el límite de ciclos TSC sobre la base fijada
 	@bash scripts/test-clock.sh
 test-runner: ## Comprueba que se rechazan resultados falsos o incompletos

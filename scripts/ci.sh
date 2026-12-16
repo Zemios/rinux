@@ -14,7 +14,8 @@ step() {
 step doctor bash scripts/doctor.sh
 step base bash scripts/base.sh check
 step clock bash scripts/test-clock.sh
+step initramfs bash scripts/test-initramfs.sh
 step build bash scripts/run.sh build
 step boot bash scripts/run.sh boot
 step stability bash scripts/stability.sh
-echo "CI: PASS (doctor, base, clock, build, boot, stability)"
+echo "CI: PASS (doctor, base, clock, initramfs, build, boot, stability)"

@@ -1,6 +1,15 @@
 # Evidencia de Rinux
 
-## Ejecución del 16 de diciembre de 2026
+## Ampliación del 16 de diciembre de 2026 · configuración IPv4
+
+[Comparación de ifconfig y bind](ifconfig-compat-2026-12-16.txt).
+En un clon de [ecbf0f1](https://github.com/Zemios/rinux/commit/ecbf0f1c493abba8f534678219ef2a41b002892d) se reconstruyó el kernel con los siete parches
+y el mismo entorno local. La suite `RINUX_ACCEL=tcg make verify` terminó con
+código 0 y nueve arranques de QEMU. Se añadió `make repro-ifconfig`: dirección,
+máscara, permisos, lectura posterior y bind a `10.0.2.17`. Las transiciones
+reales de enlace y la actualización integral de rutas quedan pendientes.
+
+## Primera ejecución del 16 de diciembre de 2026
 
 El clon limpio de [56d0fba](https://github.com/Zemios/rinux/commit/56d0fbabc05f126b730941484f38371d6c150b66)
 se verificó con las herramientas y repositorios externos ya provisionados.
@@ -14,7 +23,7 @@ nivel del sistema ni se probó `make setup` desde una máquina vacía.
 | [Inventario ABI](abi-2026-12-16.json) | 20 números directos, otras entradas observadas y avisos sin implementar. SHA256 de las cuatro entradas del runner y de los logs originales, no del extracto filtrado |
 | [Invitados QEMU](guests-2026-12-16.txt) | Arranque, estabilidad, dos pruebas de procfs, glibc, netlink y dos peticiones HTTP. PID 1 se volvió a probar directamente en [d4a1afc](https://github.com/Zemios/rinux/commit/d4a1afcc57ec027268796ea93fed52a50b598cc1) |
 | [Servidor estándar](http-stdlib-2026-12-16.txt) | Prueba independiente posterior. El módulo `http.server` de Python 3.13.5 recibió dos solicitudes HTTP en dos hilos del mismo proceso. Sin DNS externo |
-| [ifconfig](ifconfig-2026-12-16.txt) | **Fallo reproducido**. El intento de cambiar la IPv4 por ioctl termina en error. Es un diagnóstico aparte, no se descuenta una omisión ni se registra como PASS |
+| [ifconfig](ifconfig-2026-12-16.txt) | **Fallo histórico**. La base anterior devolvió ENOTTY. No se cuenta como PASS |
 
 Host Debian x86-64, Linux 6.18.64, GCC 14.2.0, glibc 2.41, BusyBox
 estático 1.37.0, Git del invitado 2.47.3 y Python 3.13.5. Kernel compilado
@@ -34,13 +43,12 @@ make state
 
 La primera orden no necesita el kernel de Rinux y **omite el invitado**. La segunda incluye
 `make ci`, las pruebas del verificador, la referencia nativa y las sondas
-del invitado. La prueba independiente `make repro-ifconfig` debe seguir
-**informando del fallo** hasta que haya soporte para el cambio de IP.
-La orden de cambio de IP se ejecuta únicamente dentro de la VM efímera.
+del invitado, incluida la regresión de ifconfig en la versión con 0006 y
+0007. La orden de cambio de IP se ejecuta únicamente dentro de la VM efímera.
 
 La prueba posterior del [servidor estándar de CPython](../kernel/net-http-stdlib/README.md)
 se ejecutó con el mismo kernel y otro initramfs. No se cuenta entre los ocho
-arranques de la ejecución integrada.
+arranques de la primera ejecución integrada ni entre los nueve de la ampliación.
 
 ```bash
 RINUX_ACCEL=tcg RINUX_HTTP_PORT=18002 RINUX_TIMEOUT=900 make net-http-stdlib

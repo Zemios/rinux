@@ -20,11 +20,11 @@ atomic updates and long-term maintainability.
 | Area | Measured on 2026-12-16 unless noted |
 |---|---|
 | Boot | QEMU TCG, UEFI/OVMF, 1 vCPU and 2 GiB. Four mounts and 12 ordered PID 1 heartbeats over 60 guest seconds |
-| Kernel | [Asterinas](https://github.com/asterinas/asterinas) `8c3943b` and Linux vDSO `8af5717`, [pinned with five local patches](kernel/base.lock) |
+| Kernel | [Asterinas](https://github.com/asterinas/asterinas) `8c3943b` and Linux vDSO `8af5717`, [pinned with seven local patches](kernel/base.lock) |
 | ABI | [42 cases](tests/conformance/cases.txt), including 20 direct x86-64 syscall tests, with no failures or skips in either run. Not a syscall coverage percentage |
 | Userspace | Static BusyBox, dynamic GNU true and echo, dash, Git 2.47.3 and CPython 3.13.5. Smoke tests only |
 | Network | One modern virtio-net device. Netlink duplicate and new IPv4 address, TCP loopback and two HTTP 200s each from a socket probe and the unmodified CPython HTTP server |
-| Known failure | BusyBox `ifconfig` cannot assign a different IPv4 address via `SIOCSIFADDR`. Serving HTTP on the preconfigured address does not test this |
+| IPv4 configuration | BusyBox changes an existing IPv4 address and netmask. The guest binds to the new address. Bringing a link up or down is not implemented |
 | Not established | Physical hardware, persistence, full Linux compatibility, LTP, gVisor, multi-interface binding or Internet access |
 
 ---
@@ -116,7 +116,7 @@ make verify
 ```
 
 `make verify` runs the environment, pin, clock, build, boot and stability checks
-in `make ci`, then the runner tests and six QEMU probes in `make verify-guest`.
+in `make ci`, then the runner tests and seven QEMU probes in `make verify-guest`.
 It stops on failure. On a slow software emulator, use
 `RINUX_ACCEL=tcg RINUX_TIMEOUT=900 make verify`. The HTTP check forwards only
 `127.0.0.1:18000` to the guest. Change the host port with `RINUX_HTTP_PORT`.
@@ -132,7 +132,7 @@ It explicitly **skips Rinux**. For individual steps, `make build` creates the
 kernel and initramfs, `make image` produces the ISO, `make boot` checks the boot
 marker and `make stability` checks the longer PID 1 contract on that image.
 `make state` lists local traces. See the [reproduction notes](tests/evidence/README.md)
-for tool versions, logs and the separate, currently failing `make repro-ifconfig`.
+for tool versions, logs and the `make repro-ifconfig` regression.
 
 ---
 
@@ -140,7 +140,7 @@ for tool versions, logs and the separate, currently failing `make repro-ifconfig
 
 ```
 kernel/          dependency lock and local patch policy
-patches/         five ordered changes applied to the external checkout
+patches/         seven ordered changes applied to the external checkout
 boot/            GRUB config, initramfs, boot path
 scripts/         setup, doctor, build, run, ISO, unsafe audit, QEMU boot harness
 documentation/   ADRs, incident log, design notes
@@ -221,8 +221,8 @@ Architecture is decided in dated, immutable records — not in chat threads:
 ## Known issues
 
 - `rseq` (syscall 334) is unimplemented. The glibc smoke tests tolerate this.
-- `make repro-ifconfig` fails at `SIOCSIFADDR`. Use the separate
-  `make repro-netlink` to test adding an address through netlink.
+- IPv4 configuration currently replaces one existing CIDR per interface.
+  Adding and removing addresses and changing link flags remain out of scope.
 - Wildcard binding is verified on one preferred interface, not every interface.
   The standard server test uses file-based name resolution, not external DNS.
 - All new runs used virtual hardware. No bare-metal validation is implied.
@@ -236,6 +236,8 @@ Architecture is decided in dated, immutable records — not in chat threads:
 | [0003](patches/0003-netlink-newaddr-ack.patch) | Return a netlink response on duplicate and new IPv4 addresses |
 | [0004](patches/0004-wildcard-bind.patch) | Accept inbound TCP on the selected interface for `0.0.0.0` |
 | [0005](patches/0005-tsc-coeff-window.patch) | Bound the TSC conversion window to its multiplication budget; this does not calibrate the clock |
+| [0006](patches/0006-ifconfig-ipv4-ioctls.patch) | Configure an existing IPv4 CIDR via ioctl with CAP_NET_ADMIN |
+| [0007](patches/0007-bind-current-ipv4.patch) | Check the current IPv4 address when binding a socket |
 
 [Upstream status](documentation/upstream/README.md) is tracked separately.
 A local fix or an open pull request does not imply an upstream merge.

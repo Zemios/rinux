@@ -25,7 +25,8 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 - [x] `[TEST]` Enlazado dinámico glibc validado (true, echo, dash, python3) — `scripts/dynlink.sh`.
 - [x] [TEST] Git 2.47.3 en Rinux, salida y código comprobados en `make dynlink`.
 - [x] [NET] H-13: netlink RTM_NEWADDR responde (pid correcto + handler IPv4). Ver patches/0003.
-- [ ] [NET] Corregir el cambio IPv4 por ioctl. `make repro-ifconfig` falla con SIOCSIFADDR. Exigir permiso, máscara y lectura posterior sin sustituir el ioctl por netlink.
+- [x] [NET] Configurar una IPv4 existente usando ifconfig, verificar dirección, máscara, permisos y bind tras sustituirla. `make repro-ifconfig` en la suite integrada.
+- [ ] [NET] Verificar rutas tras reconfigurar y cambios reales de flags del enlace.
 - [ ] [NET] H-14: virtio-net legacy (I/O BAR is not supported).
 - [x] [NET] Handshake TCP extremo a extremo: curl -> HTTP_BODY_OK (pcap completo, verificado).
 - [x] [NET] H-15: bind a INADDR_ANY: lookup, matching de listener y listen de smoltcp corregidos (patches/0004). Pendiente: registrar en todas las interfaces (loopback incluido).
@@ -38,8 +39,9 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 
 - [x] H-08 y H-12. PID 1 conserva el intérprete correcto y sobrevive al montar procfs y dormir. `make repro-exe` y `make repro-procfs`.
 - [x] Cuatro montajes y 12 latidos de PID 1 sin reinicios en `make stability`.
-- [x] Comprobar los dos commits y cinco parches y ejecutar la CI local con `make verify`.
+- [x] Comprobar los dos commits y siete parches y ejecutar la CI local con `make verify`.
 - [x] Acotar la ventana del TSC y comprobar los dos valores de las VM que fallaron. `make test-clock`.
 - [ ] Validar el aprovisionamiento completo en un host vacío. El clon nuevo reutilizó dependencias y cachés.
 - [x] `rseq` (334): decisión tomada — ENOSYS consciente (ver COMPATIBILITY.md); implementarlo requiere hooks de scheduler.
+- [ ] Sonda diferencial POSIX de mutex, condición y timeout desde Linux y QEMU.
 - [ ] Auditoría de syscalls con la lista Pareto de `research/linux-abi.md` (47 cubren programas reales).

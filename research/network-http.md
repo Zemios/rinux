@@ -3,7 +3,8 @@
 > **Nota del 16 de diciembre.** Esta bitácora recoge intentos sucesivos.
 > Los [resultados actuales](../COMPATIBILITY.md) separan HTTP sobre la IP
 > inicial, cambio de dirección por netlink y cambio por ioctl. Este último
-> **falla**. Los intentos fallidos del día 4 no son la salida del runner actual.
+> fallaba antes de los parches 0006 y 0007; ahora se verifica de forma
+> independiente. Los intentos del día 4 no son la salida del runner actual.
 
 ## Lo que funciona
 

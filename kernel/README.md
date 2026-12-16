@@ -11,7 +11,7 @@ copied into this repository: a fork you cannot rebase is a fork you cannot maint
 ```bash
 scripts/base.sh fetch     # clone the base at the locked commit (and the vDSO it needs)
 scripts/base.sh apply     # apply patches/*.patch in order
-make verify-base          # check both HEADs and reverse applicability of all five patches
+make verify-base          # check both HEADs and reverse applicability of all seven patches
 scripts/base.sh status    # pinned commit, real commit, dirty files, patch state
 scripts/base.sh revert    # go back to a pristine base
 ```
@@ -39,6 +39,8 @@ A patch is accepted only if it:
 | `patches/0003-netlink-newaddr-ack.patch` | netlink: ACK con pid correcto (sin cuelgue) y handler RTM_NEWADDR/NEWLINK IPv4 | validado (repro netlink-newaddr PASS) |
 | `patches/0004-wildcard-bind.patch` | INADDR_ANY binds work (lookup, listener matching, smoltcp listen endpoint) | validado (HTTP E2E con bind 0.0.0.0) |
 | `0005-tsc-coeff-window.patch` | Limit the TSC conversion window to fewer than 2^40 cycles | Local only. [Clock traces and five host tests](../tests/evidence/clock-2026-12-16.txt) |
+| `0006-ifconfig-ipv4-ioctls.patch` | Update the address and mask of an existing IPv4 CIDR with CAP_NET_ADMIN | Local only. `make repro-ifconfig` |
+| `0007-bind-current-ipv4.patch` | Use current addresses as the authority for IPv4 bind | Local only. The new address binds; the replaced address does not |
 
 The old fixed window multiplied the measured rate by 100 seconds. In two TCG
 runs this exceeded the bound checked in `Coeff::new` before PID 1 could start.

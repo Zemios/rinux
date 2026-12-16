@@ -30,7 +30,7 @@ evidencia ejecutada en [PROJECT_STATE](PROJECT_STATE.md) o en [tests/evidence](t
 
 - [x] Base y vDSO fijados en `kernel/base.lock`, checkouts externos verificados antes del build.
 - [ ] Evaluar el espejo local sin convertir la base en una copia dentro del repo.
-- [x] Cinco parches de Rinux comprobados por `make verify-base`.
+- [x] Siete parches de Rinux comprobados por `make verify-base`.
 - [ ] Script `scripts/sync-base.sh` que actualiza la base y reaplica parches.
 - [ ] `make lint` y `make test` sobre la base vendorizada.
 
@@ -40,6 +40,7 @@ evidencia ejecutada en [PROJECT_STATE](PROJECT_STATE.md) o en [tests/evidence](t
 
 - [ ] LTP (subconjunto) ejecutado; tasa de éxito publicada en `COMPATIBILITY.md`.
 - [ ] gVisor syscall tests ejecutados.
+- [ ] Sonda diferencial de sincronización POSIX. Ver el [próximo hito](PROJECT_STATE.md#próximo-hito--sincronización-posix-reproducible).
 - [x] Inventario de la sonda con números directos, otras llamadas observadas y avisos sin implementar.
 - [ ] Extender el inventario a los demás programas sin confundir despacho con conformidad.
 - [x] Test diferencial contra Linux para 20 llamadas clave, más 22 escenarios de comportamiento.

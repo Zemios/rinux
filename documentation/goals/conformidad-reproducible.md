@@ -37,7 +37,7 @@ validación. No se certifican escritorio, hardware físico ni paridad Linux.
 Cumplidos los cinco criterios y la verificación adicional en QEMU TCG.
 [Salidas de Linux y Rinux, inventario ABI, regresiones y alcance](../../tests/evidence/README.md).
 La prueba de HTTP ya no atribuye la IP inicial a `ifconfig`.
-El [siguiente objetivo](../../PROJECT_STATE.md#próximo-hito) separa el fallo
+La continuación de este Goal separa el fallo
 real del ioctl del camino netlink que sí se ha medido.
 
 ## Continuación del 16 de diciembre · dirección y máscara IPv4 desde ifconfig
@@ -64,3 +64,10 @@ explícito, nunca simular una bajada.
   que no se han probado. La evidencia no acredita paridad Linux ni hardware.
 
 La referencia de comportamiento es [netdevice(7)](https://man7.org/linux/man-pages/man7/netdevice.7.html).
+
+**Resultado de la continuación.** En el clon [ecbf0f1](https://github.com/Zemios/rinux/commit/ecbf0f1c493abba8f534678219ef2a41b002892d) pasó la
+suite integrada con `make repro-ifconfig`. El parche 0006 permitió cambiar y
+leer dirección y máscara; el 0007 hizo que `bind` usara la dirección
+actual. Se conservaron los [resultados anteriores y nuevos](../../tests/evidence/ifconfig-compat-2026-12-16.txt).
+El [siguiente hito](../../PROJECT_STATE.md#próximo-hito--sincronización-posix-reproducible)
+traslada el método diferencial a hilos, mutex y condiciones.

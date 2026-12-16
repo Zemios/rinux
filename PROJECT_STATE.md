@@ -9,14 +9,15 @@ se conservan como bitácora, no como una descripción del estado actual.
 
 | Área | Resultado |
 |---|---|
-| Base | Asterinas `8c3943b`, vDSO `8af5717`, cinco parches y nightly del 16 de noviembre. Checkouts externos, no un submódulo |
+| Base | Asterinas `8c3943b`, vDSO `8af5717`, siete parches y nightly del 16 de noviembre. Checkouts externos, no un submódulo |
 | Validación integrada | Clon limpio de [56d0fba](https://github.com/Zemios/rinux/commit/56d0fbabc05f126b730941484f38371d6c150b66) con dependencias ya provisionadas y caché de Cargo. `make verify` en TCG sin KVM |
 | Arranque | GRUB y OVMF, cuatro montajes correctos, un único inicio y 12 latidos de PID 1 en 60 segundos del invitado |
 | Fase 3 | Misma sonda estática en Linux y Rinux. 42/42 en cada lado, 0 fallos y 0 omisiones. Los 20 casos ABI directos son parte de los 42 |
 | Aplicaciones | `true`, `echo`, `dash`, Git 2.47.3 y Python 3.13.5 con glibc. Pruebas puntuales |
 | Red | Netlink, TCP local y dos HTTP 200 desde el host a una VM aislada. El listener comodín usa la interfaz elegida |
 | Servidor estándar | [`make net-http-stdlib`](tests/evidence/http-stdlib-2026-12-16.txt) aparte de `make verify`. Dos GET correctos en `python3 -m http.server`, atendidos por dos hilos del mismo proceso con resolución local |
-| Fallo abierto | `make repro-ifconfig` falla al cambiar la IP por ioctl. `SIOCSIFADDR` no está implementado en la ruta probada |
+| Configuración IPv4 | `make repro-ifconfig` modifica y lee la IPv4 y máscara. Enlaza la dirección nueva y rechaza la inicial. Los cambios reales de flags del enlace quedan fuera |
+| Última verificación | `make verify` pasó en el clon publicado de [ecbf0f1](https://github.com/Zemios/rinux/commit/ecbf0f1c493abba8f534678219ef2a41b002892d). [Extractos](tests/evidence/ifconfig-compat-2026-12-16.txt) |
 | Aún sin verificar | Instalación automática desde un host vacío, LTP, gVisor, persistencia, hardware físico y paridad completa |
 
 El [parche 0005](patches/0005-tsc-coeff-window.patch) acota el producto de
@@ -27,15 +28,19 @@ El nuevo kernel arrancó en TCG. Esto no demuestra precisión del reloj.
 El [estado de upstream](documentation/upstream/README.md) se revisó sin
 cambiar las propuestas existentes.
 
-## Próximo hito
+## Próximo hito · sincronización POSIX reproducible
 
-Medir por separado dirección, máscara y estado del enlace de `eth0` en una VM
-desechable. La corrección de `ifconfig` requiere comprobar permisos y errores,
-no solo aceptar la llamada. Para cerrar el caso se debe leer de vuelta
-`10.0.2.17/24`, ejecutar los controles negativos sin cambiar el estado,
-mantener verdes netlink y HTTP, e incorporar la regresión a `make verify`.
-No se considera cerrado con la dirección de inicio ni usando un fallback a
-netlink.
+Ejecutar el mismo binario estático en Linux x86-64 y en una VM QEMU de Rinux.
+Comprobar que un hilo real incrementa un contador compartido bajo mutex, que
+otro hilo puede ser despertado por una condición sin perder la señal y que una
+espera con plazo finaliza con `ETIMEDOUT`. Usar un plazo suficientemente amplio,
+un reloj monotónico cuando el contrato lo permita y un límite independiente
+del host para que un bloqueo no parezca éxito.
+
+El hito se cierra con salida inequívoca por caso, verificación de códigos de
+salida y evidencia en ambos sistemas. El servidor HTTP estándar ya ejecuta
+dos hilos, pero no distingue estas propiedades. No atribuir soporte completo de
+futex, pthreads, escalado multinúcleo ni rendimiento a estas sondas.
 
 ## Bitácora histórica
 

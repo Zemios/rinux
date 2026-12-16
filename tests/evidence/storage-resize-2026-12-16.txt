@@ -1,0 +1,53 @@
+# Rinux · truncado y ampliación ext2 · 2026-12-16
+# Revisión comprobada: 4b8d1deefb4400558393af500c6b6ef16a392807 (base 097d826)
+# Linux x86-64, QEMU 10.0.13 TCG, OVMF, q35, 1 vCPU y 2 GiB por VM.
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=900 make storage-smoke
+# Kernel de la ejecución anterior con la misma huella. Disco ext2 efímero
+# de 16 MiB con bloques de 4096 bytes; los dos arranques no tienen red.
+# Se omiten las rutas de archivos locales. Los tests del verificador se
+# ejecutaron aparte con make test-runner; no son pruebas de la VM.
+
+# Verificador
+Ran 25 tests in 0.293s
+OK
+
+# Ext2 · storage-write
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+a104dbb3836a30a213d2525e3709c0e8ef2e7c4bc14e068b44a4f8a49db2bb2b  initramfs.cpio.gz
+aef6cd5c64b513fa9aad85e37d0cde32a994491e0e98db227d900475f992bede  rinux.iso
+DISK_WRITE_START
+DISK_MOUNTED_RW
+DISK_STORED=0
+DISK_STORED=1
+DISK_STORED=4095
+DISK_STORED=4096
+DISK_STORED=4097
+DISK_STORED=65553
+DISK_SHRUNK=49149
+DISK_EXTENDED=65553
+DISK_WRITE_SYNCED
+DISK_WRITE_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# Ext2 · storage-read
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+def84310ab0a1964c6a829a7947ede5304e50419eae8a61f52dce16483e41e1d  initramfs.cpio.gz
+d7cd48d5f788bd3c0c8acbf347060b1410c2d0c4a6d796e307b769e3797cf124  rinux.iso
+DISK_READ_START
+DISK_MOUNTED_RO
+DISK_WRITE_REFUSED
+DISK_READ_EXACT
+DISK_VERIFIED=0
+DISK_VERIFIED=1
+DISK_VERIFIED=4095
+DISK_VERIFIED=4096
+DISK_VERIFIED=4097
+DISK_VERIFIED=65553
+DISK_ZERO_FILL_OK
+DISK_READ_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# SHA256 de la imagen antes y después de cada arranque
+e3a0fcf263c6273842728ab7882273d683c25a0c0e35222a537c940a8e90394c  formatted
+ae1da078c162ef498bc74876075b90137939001bea82d8c8b702eb8b542fe62e  storage-write
+ae1da078c162ef498bc74876075b90137939001bea82d8c8b702eb8b542fe62e  storage-read

@@ -81,11 +81,14 @@ shell. El resultado actual no reescribe aquellas ejecuciones.
 
 ## Almacenamiento virtual y consola
 
-[Ext2](tests/evidence/storage-2026-12-16.txt) con bloques de 4096 bytes
-en un disco virtio de 16 MiB. Se escribió un registro, se sincronizó y
-se desmontó. En otra VM se rechazó una escritura, se leyeron los mismos
-bytes y se desmontó sin cambiar la imagen. No se probó recuperación tras
-corte ni hardware físico. Bloques de 1024 bytes devolvieron EINVAL.
+[Ext2](tests/evidence/storage-resize-2026-12-16.txt) con bloques de 4096
+bytes en un disco virtio efímero de 16 MiB. Persistieron tamaños, permisos
+y contenido entre dos arranques. Al truncar y volver a ampliar un archivo,
+la región ampliada se leyó como ceros tras reiniciar. La segunda VM
+rechazó una escritura y desmontó sin cambiar la huella. No se probó
+recuperación tras corte, uso de bloques físicos para el rango ampliado
+ni hardware físico. [La matriz anterior](tests/evidence/storage-2026-12-16.txt)
+registró `EINVAL` para los bloques de 1024 bytes.
 
 [Consola](tests/evidence/shell-2026-12-16.txt) con comandos introducidos por
 un PTY y salida limpia de la shell. No se ha certificado control de trabajos.

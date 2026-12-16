@@ -29,6 +29,15 @@ también el tamaño de cada archivo y los permisos del que se escribió por
 partes. Una traza antigua sin estos marcadores ya no es suficiente para
 aprobar la prueba actual. [Resultados y huellas](../../evidence/storage-multipart-2026-12-16.txt).
 
+## Truncado y ampliación
+
+Un archivo separado se llena con un byte no nulo repetido. Se reduce de
+65 553 a 49 149 bytes y vuelve a ampliarse hasta el tamaño original. Se
+comprueba el tamaño tras cada operación. La segunda VM lee los 49 149
+bytes originales y comprueba los 16 404 bytes a cero del rango ampliado.
+La imagen no cambia durante la lectura. No se mide si esos ceros ocupan
+bloques físicos. [Resultados y huellas](../../evidence/storage-resize-2026-12-16.txt).
+
 ## Alcance
 
 El [extracto](../../evidence/storage-2026-12-16.txt) conserva dos límites.

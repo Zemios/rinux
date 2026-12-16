@@ -23,4 +23,17 @@ esac
 line=$(/usr/bin/python3 -c 'print(1)')
 [ "$line" = 1 ]
 echo DYN_PYTHON_OK
+HOME=/tmp
+GIT_CONFIG_NOSYSTEM=1
+GIT_CONFIG_GLOBAL=/dev/null
+GIT_TERMINAL_PROMPT=0
+export HOME GIT_CONFIG_NOSYSTEM GIT_CONFIG_GLOBAL GIT_TERMINAL_PROMPT
+/usr/bin/git init -q --template= --object-format=sha1 /tmp/rinux-objects
+expected=$(/usr/bin/python3 -BS /git-workload.py write /tmp/rinux-objects/record.json)
+actual=$(/usr/bin/git -C /tmp/rinux-objects hash-object -w -- record.json)
+[ "$actual" = "$expected" ]
+/usr/bin/git -C /tmp/rinux-objects cat-file blob "$actual" > /tmp/read-back.json
+/usr/bin/python3 -BS /git-workload.py read /tmp/read-back.json
+printf "git_object=%s\n" "$actual"
+echo DYN_GIT_PYTHON_OBJECT_OK
 echo DYN_END

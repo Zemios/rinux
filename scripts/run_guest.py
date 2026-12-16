@@ -159,6 +159,7 @@ def prepare(suite, work, report, probe):
     if suite == "net-http-stdlib":
         (root / "srv").mkdir()
     if suite == "dynamic-glibc":
+        shutil.copy2(ROOT / "tests/kernel/dynamic-glibc/workload.py", root / "git-workload.py")
         for source, target in [("/bin/true", "bin/true"), ("/bin/echo", "bin/echo-dyn"),
                                ("/bin/dash", "bin/dash"), ("/usr/bin/git", "usr/bin/git")]:
             dynamic_binary(root, source, target)

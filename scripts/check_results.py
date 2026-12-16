@@ -30,7 +30,7 @@ EXPECTED = {
     ),
     "dynamic-glibc": (
         "DYN_START", "DYN_TRUE_OK", "DYN_ECHO_OK", "DYN_DASH_OK",
-        "DYN_GIT_OK", "DYN_PYTHON_OK", "DYN_END",
+        "DYN_GIT_OK", "DYN_PYTHON_OK", "DYN_GIT_PYTHON_OBJECT_OK", "DYN_END",
     ),
     "storage-write": (
         "DISK_WRITE_START", "DISK_MOUNTED_RW", "DISK_WRITE_SYNCED", "DISK_WRITE_UNMOUNTED",

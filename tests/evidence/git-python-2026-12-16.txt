@@ -1,0 +1,22 @@
+# make dynlink · 2026-12-16 · QEMU 10.0.13 TCG · q35 · 1 vCPU · 2 GiB · OVMF
+# glibc 2.41, Git 2.47.3 y Python 3.13.5 · sin red ni credenciales
+# Python genera JSON, Git guarda y recupera el objeto y Python verifica bytes exactos.
+# Linux y Rinux obtuvieron el mismo identificador de objeto de la prueba.
+
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+cb6395fa3d8eaa26cd6fac95e289c6230e38303e264969b17797df1fceafc6b0  initramfs.cpio.gz
+6a59cdacb11cd4fd695d9342c34d09de0f1efa8abeca13929247ee6e70d04662  rinux.iso
+
+DYN_START
+DYN_TRUE_OK
+DYN_ECHO_OK
+DYN_DASH_OK
+git version 2.47.3
+DYN_GIT_OK
+DYN_PYTHON_OK
+git_object=3e3e02a7dfc473b685e93c4cb9914f48f08c377d
+DYN_GIT_PYTHON_OBJECT_OK
+DYN_END
+RINUX_PROBE_EXIT=0
+
+PASS: Rinux dynamic-glibc (tcg)

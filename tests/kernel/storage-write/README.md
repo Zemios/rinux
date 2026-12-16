@@ -13,6 +13,24 @@ del registro y desmonta sin errores. El anfitrión exige que el SHA256
 después de la escritura sea distinto al inicial y que **no cambie** en
 la máquina de solo lectura.
 
+## Datos y metadatos entre arranques
+
+Además del registro, el primer arranque escribe archivos binarios de 0, 1,
+4095, 4096 y 4097 bytes para cubrir los dos lados de un bloque. Un sexto
+archivo crece en tres partes hasta 65 553 bytes. Se abre de nuevo para
+anexar la segunda y la tercera. Después, `dd` sobrescribe diez bytes
+desde el desplazamiento 49 149 sin truncar. Tres bytes quedan en el último
+bloque directo y siete en el primero direccionado indirectamente. Se fijan
+los permisos en `0640`.
+
+La segunda VM compara los archivos completos con referencias generadas
+por el anfitrión en su initramfs, **no** leídas del disco de prueba. Comprueba
+también el tamaño de cada archivo y los permisos del que se escribió por
+partes. Una traza antigua sin estos marcadores ya no es suficiente para
+aprobar la prueba actual. [Resultados y huellas](../../evidence/storage-multipart-2026-12-16.txt).
+
+## Alcance
+
 El [extracto](../../evidence/storage-2026-12-16.txt) conserva dos límites.
 Un filesystem con bloques de 1 KiB recibió `EINVAL`. El filesystem de
 4 KiB anterior al [parche 0008](../../../patches/0008-ext2-preserve-readonly-atime.patch)

@@ -18,6 +18,7 @@ efímero del runner, no un dispositivo físico del anfitrión.
 - [Consola](shell-2026-12-16.txt). Comandos enviados al prompt real en QEMU y salida sin pánico.
 - [Initramfs](initramfs-2026-12-16.txt). Huella idéntica en dos builds y distinta al cambiar el modo.
 - [Ext2](storage-2026-12-16.txt). Persistencia entre dos VMs. Se midió el límite de tamaño de bloque y el fallo de desmontaje antes del parche 0008.
+- [Ext2 multibloque](storage-multipart-2026-12-16.txt). Seis tamaños, escrituras por partes y permisos tras reiniciar.
 - [Hilos POSIX](threads-2026-12-16.txt). Tres casos con un mismo binario estático en Linux y Rinux.
 - [Aplicaciones](git-python-2026-12-16.txt). Git y Python intercambian un objeto real con el mismo identificador que en Linux.
 

@@ -1,0 +1,68 @@
+# Rinux · persistencia ext2 multibloque · 2026-12-16
+# Revisión de código 0ce8f23c5e8d54f2d856ffb0946c399f062af4d4 (base c6a17e6)
+# Linux x86-64, QEMU 10.0.13 TCG, OVMF, q35, 1 vCPU y 2 GiB por VM.
+# Archivo temporal ext2 de 16 MiB con bloques de 4096 bytes; sin red.
+# Kernel reutilizado con la misma huella que la ejecución ampliada del día.
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=900
+# make verify-base (8 parches), make verify-host, make storage-smoke,
+# make conformance threads. Extractos, no una repetición de verify-full.
+
+# make verify-host
+Ran 24 tests in 0.294s
+OK
+RESULT pass=42 fail=0 skip=0
+PASS: Linux reference (42 cases)
+PASS: Linux threads reference (3 cases)
+SKIP: Rinux guest not requested (run make conformance)
+
+# make storage-smoke · storage-write
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+a44af728325ecab7e669a19cc345070fce2484a8238b0f3aa2d2336d1cfe13d5  initramfs.cpio.gz
+cf650fe28d00c28a7a34ad88712da3fe91418c17b502508f4659f015ec962332  rinux.iso
+DISK_WRITE_START
+DISK_MOUNTED_RW
+DISK_STORED=0
+DISK_STORED=1
+DISK_STORED=4095
+DISK_STORED=4096
+DISK_STORED=4097
+DISK_STORED=65553
+DISK_WRITE_SYNCED
+DISK_WRITE_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# make storage-smoke · storage-read
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+5ad7cae54bfd9f27030f1a53f2b2bfddf583916913f9ccd9e40e8805cc986ab0  initramfs.cpio.gz
+4bf49b00ffcbd24d7c4b4efebdee9f520d8efe88b2bdd21fbf824ef4df92912c  rinux.iso
+DISK_READ_START
+DISK_MOUNTED_RO
+DISK_WRITE_REFUSED
+DISK_READ_EXACT
+DISK_VERIFIED=0
+DISK_VERIFIED=1
+DISK_VERIFIED=4095
+DISK_VERIFIED=4096
+DISK_VERIFIED=4097
+DISK_VERIFIED=65553
+DISK_READ_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# SHA256 de la imagen antes y después de cada arranque
+6d4c2e9b192d3e079b73e9c239d460c4292b52b361e76e0bbb9c5266b2ff3f08  formatted
+8d37130495b87a5c2ff7a06a8018b28032900d8319627e67f1f5dabfc0881c4e  storage-write
+8d37130495b87a5c2ff7a06a8018b28032900d8319627e67f1f5dabfc0881c4e  storage-read
+
+# make conformance threads
+RESULT pass=42 fail=0 skip=0
+PASS: Linux reference (42 cases)
+QEMU: conformance, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux conformance (tcg)
+THREADS_START
+THREADS_MUTEX_PASS
+THREADS_CONDITION_PASS
+THREADS_TIMEOUT_PASS
+THREADS_END
+PASS: Linux threads reference (3 cases)
+QEMU: threads, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux threads (tcg)

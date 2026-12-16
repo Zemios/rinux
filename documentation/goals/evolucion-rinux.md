@@ -9,7 +9,7 @@ No se fusiona ni se publica una versión desde aquí.
 |---|---|---|
 | Arranque y herramientas | [Consola real](../../tests/evidence/shell-2026-12-16.txt), [initramfs reproducible](../../tests/evidence/initramfs-2026-12-16.txt), dependencias antes de compilación | Repetir el aprovisionamiento desde un host vacío sin instalar fuera del entorno elegido |
 | ABI y aplicaciones | [42 casos](../../tests/evidence/conformance-guest-2026-12-16.txt), [tres sondas POSIX](../../tests/evidence/threads-2026-12-16.txt) y [almacenamiento de un objeto Git escrito por Python](../../tests/evidence/git-python-2026-12-16.txt) | Probar más operaciones de Git sin red y seleccionar una primera batería LTP pequeña |
-| Almacenamiento virtual | [Ext2 entre dos arranques](../../tests/evidence/storage-2026-12-16.txt), lectura protegida y desmontaje | Escribir un conjunto de varios tamaños y confirmar datos y metadatos después de reiniciar |
+| Almacenamiento virtual | [Ext2 multibloque](../../tests/evidence/storage-multipart-2026-12-16.txt), permisos, lectura protegida y desmontaje | Verificar truncado y ampliación con ceros después del reinicio |
 | Red | [ifconfig, netlink y HTTP](../../tests/evidence/ifconfig-compat-2026-12-16.txt) | Probar rutas posteriores al cambio de prefijo y, por separado, cambios reales de flags |
 | Proceso | `make verify-full` coordina los frentes desde el mismo checkout | Registrar cada iteración desde una revisión fijada; preservar los límites sin probar |
 
@@ -44,9 +44,10 @@ nuevas en KVM.
   una sonda de notificaciones sobre descriptores locales. Registrar por
   separado resultado, omisión y bloqueo. No ejecutar toda la batería ni
   copiar código de sus pruebas dentro del kernel.
-- **Disco.** Persistir archivos pequeños y multibloque, comprobar contenido
-  y tamaño después de reiniciar y validar que una segunda lectura de solo
-  lectura deja la misma huella. Solo discos efímeros.
+- **Disco.** En el [disco efímero](../../tests/kernel/storage-write/README.md),
+  truncar un fichero multibloque, volver a ampliarlo y exigir que la
+  región ampliada se lea como ceros tras reiniciar. Conservar la prueba de
+  la huella de solo lectura y los seis tamaños ya verificados.
 - **Red.** Verificar que la ruta conectada y el tráfico TCP local siguen la
   dirección y máscara nuevas. Separar eso de los flags de enlace y de la
   salida a Internet. Mantener el forwarding restringido a loopback.

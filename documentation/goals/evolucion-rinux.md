@@ -10,7 +10,7 @@ No se fusiona ni se publica una versión desde aquí.
 | Arranque y herramientas | [Consola real](../../tests/evidence/shell-2026-12-16.txt), [initramfs reproducible](../../tests/evidence/initramfs-2026-12-16.txt), dependencias antes de compilación | Repetir el aprovisionamiento desde un host vacío sin instalar fuera del entorno elegido |
 | ABI y aplicaciones | [42 casos](../../tests/evidence/conformance-guest-2026-12-16.txt), [tres sondas POSIX](../../tests/evidence/threads-2026-12-16.txt) y [almacenamiento de un objeto Git escrito por Python](../../tests/evidence/git-python-2026-12-16.txt) | Probar más operaciones de Git sin red y seleccionar una primera batería LTP pequeña |
 | Almacenamiento virtual | [Ext2 multibloque](../../tests/evidence/storage-multipart-2026-12-16.txt), [ampliación con ceros](../../tests/evidence/storage-resize-2026-12-16.txt) y [renombrado entre directorios](../../tests/evidence/storage-move-2026-12-16.txt) con [reemplazo de destino](../../tests/evidence/storage-replace-2026-12-16.txt) | Dejar almacenamiento como regresión y rotar a la red |
-| Red | [ifconfig, netlink y HTTP](../../tests/evidence/ifconfig-compat-2026-12-16.txt) | Probar rutas posteriores al cambio de prefijo y, por separado, cambios reales de flags |
+| Red | [ifconfig, netlink y HTTP](../../tests/evidence/ifconfig-compat-2026-12-16.txt) y [TCP a la propia IPv4 tras reconfigurar](../../tests/evidence/local-ipv4-2026-12-16.txt) | Hacer observable la ruta conectada. El volcado netlink aún devuelve EOPNOTSUPP |
 | Proceso | `make verify-full` coordina los frentes desde el mismo checkout | Registrar cada iteración desde una revisión fijada; preservar los límites sin probar |
 
 Un hito se cierra con su prueba y un commit reproducible, no con una
@@ -48,6 +48,8 @@ nuevas en KVM.
   la persistencia multibloque y la huella de solo lectura como regresiones.
   Una prueba posterior de atomicidad concurrente tiene que medir lo que
   observa otro lector, no inferirlo del estado antes y después.
-- **Red.** Verificar que la ruta conectada y el tráfico TCP local siguen la
-  dirección y máscara nuevas. Separar eso de los flags de enlace y de la
-  salida a Internet. Mantener el forwarding restringido a loopback.
+- **Red.** Hacer observable el volcado de rutas IPv4 en la VM y exigir que
+  la ruta conectada pase de `10.0.2.0/24` a `10.0.2.0/26` sin conservar la
+  antigua. El [intercambio a la dirección propia](../../tests/evidence/local-ipv4-2026-12-16.txt)
+  ya funciona; no sustituye al volcado ni mide tráfico con pares.
+  Mantener separados los cambios de flags y las redes externas.

@@ -41,6 +41,13 @@ código 0 y nueve arranques de QEMU. Se añadió `make repro-ifconfig`: direcci�
 máscara, permisos, lectura posterior y bind a `10.0.2.17`. Las transiciones
 reales de enlace y la actualización integral de rutas quedan pendientes.
 
+## Cambios IPv4 con TCP local
+
+[La prueba de TCP y el diagnóstico de rutas](local-ipv4-2026-12-16.txt)
+separan dos resultados. El intercambio a la propia dirección funciona
+antes y después del cambio de dirección y máscara. Consultar el volcado
+de rutas devuelve `Operation not supported` en ambos estados.
+
 ## Primera ejecución del 16 de diciembre de 2026
 
 El clon limpio de [56d0fba](https://github.com/Zemios/rinux/commit/56d0fbabc05f126b730941484f38371d6c150b66)

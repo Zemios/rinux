@@ -69,7 +69,15 @@ no se volvieron a ensayar.
 La [evidencia específica de ifconfig](tests/evidence/ifconfig-compat-2026-12-16.txt)
 distingue el ENOTTY anterior, la lectura correcta con `bind` aún obsoleto y
 el éxito final. Solo se reemplaza un CIDR existente. Los cambios de flags,
-la gestión integral de rutas y la conectividad tras el cambio no se afirman.
+la gestión integral de rutas y la conectividad con otros equipos no se afirman.
+
+[`make repro-local-ipv4`](tests/evidence/local-ipv4-2026-12-16.txt) intercambia
+bytes y comprueba la dirección del cliente dentro del invitado antes con
+`10.0.2.15/24` y después con `10.0.2.17/26`. Está integrado en la suite de
+invitado. `make repro-connected-route` queda fuera de ella: la consulta
+`ip -4 route show` devuelve `Operation not supported` tanto antes como
+después. No se ha certificado la ruta conectada, la salida a Internet
+ni el tráfico hacia otro dispositivo.
 
 ## Cómo interpretar pruebas antiguas
 

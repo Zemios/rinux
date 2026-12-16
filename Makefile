@@ -4,7 +4,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .NOTPARALLEL: verify-guest
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -49,6 +49,8 @@ conformance: ## Conformidad diferencial Linux vs Rinux (mismo binario)
 	@bash scripts/conformance.sh
 repro-exe: ## Verifica el intérprete de /proc/self/exe en un script
 	@bash scripts/repro.sh proc-self-exe
+repro-ifconfig: ## Diagnóstico independiente de SIOCSIFADDR, no da por buena la IP preexistente
+	@bash scripts/repro.sh ifconfig-addr
 repro-netlink: ## Exige EEXIST sin bloqueo y una dirección nueva visible
 	@bash scripts/repro.sh netlink-newaddr
 dynlink: ## Comprueba true, echo, dash, Git y Python dinámicos con glibc

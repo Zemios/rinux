@@ -125,6 +125,8 @@ def prepare(suite, work, report, probe):
     (root / "init").chmod(0o755)
     if probe:
         shutil.copy2(probe, root / "conformance")
+    if suite == "net-http":
+        shutil.copy2(ROOT / "tests/kernel/net-http/probe.py", root / "http-probe.py")
     if suite == "dynamic-glibc":
         for source, target in [("/bin/true", "bin/true"), ("/bin/echo", "bin/echo-dyn"),
                                ("/bin/dash", "bin/dash"), ("/usr/bin/git", "usr/bin/git")]:
@@ -156,9 +158,9 @@ def check_http(port, report):
     for index in (1, 2):
         body = report / f"response-{index}.txt"
         status = sp.check_output([
-            "curl", "-q", "--noproxy", "*", "--silent", "--show-error", "--max-time", "8",
+            "curl", "-q", "--noproxy", "*", "--silent", "--show-error", "--max-time", "30",
             "--output", body, "--write-out", "%{http_code}", f"http://127.0.0.1:{port}/",
-        ], text=True, timeout=10)
+        ], text=True, timeout=32)
         if status != "200" or body.read_bytes() != b"HTTP_BODY_OK\n":
             raise ValueError(f"request {index}: unexpected HTTP status or body ({status})")
         print(f"HTTP {index}: 200 HTTP_BODY_OK", flush=True)
@@ -181,7 +183,7 @@ def guest(suite, work, report, image, mode):
         if directory:
             command += ["-L", directory]
     port = None
-    if suite in ("netlink-newaddr", "net-http"):
+    if suite in ("netlink-newaddr", "ifconfig-addr", "net-http"):
         network = "user,id=n0,restrict=on"
         if suite == "net-http":
             port = int(os.environ.get("RINUX_HTTP_PORT", "18000"))

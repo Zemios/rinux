@@ -11,6 +11,7 @@ PROTOCOL = ("RINUX_PROBE_EXIT", "GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REP
 EXPECTED = {
     "procfs-sleep": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_SURVIVED"),
     "proc-self-exe": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_EXE_OK", "REPRO_SURVIVED"),
+    "ifconfig-addr": ("REPRO_START", "REPRO_IOCTL_RC=0", "REPRO_ADDRESS_OK", "REPRO_SURVIVED"),
     "netlink-newaddr": (
         "REPRO_START", "REPRO_DUPLICATE=EEXIST", "REPRO_ADD_RC=0",
         "REPRO_SHOW_RC=0", "REPRO_ADDRESS_OK", "REPRO_SURVIVED",
@@ -20,7 +21,7 @@ EXPECTED = {
         "DYN_GIT_OK", "DYN_PYTHON_OK", "DYN_END",
     ),
     "net-http": (
-        "NET_START", "NET_IFCONFIG_OK", "NET_LOOPBACK_OK", "NET_SERVER_UP",
+        "NET_START", "NET_ADDRESS_OK", "NET_LOOPBACK_OK", "NET_SERVER_UP",
         "NET_SERVED=2", "NET_END",
     ),
 }

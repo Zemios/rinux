@@ -21,7 +21,7 @@ el puerto comodín esté registrado en todas las interfaces.
 
 El [parche 0005](../../patches/0005-tsc-coeff-window.patch) solo se mantiene
 en Rinux. Su [regresión de reloj](../../tests/evidence/clock-2026-12-16.txt)
-no forma parte de estos cuatro PR. Los parches 0006 y 0007 de ifconfig y bind
+no forma parte de estos cuatro PR. Los parches 0006, 0007 y 0008 de ifconfig, bind y ext2
 también son locales a Rinux. No se envió ninguna modificación a Asterinas.
 
 ## Contexto histórico de las dos primeras propuestas

@@ -39,9 +39,13 @@ Formato: `[P0|P1|P2] [ÁREA] tarea — criterio de aceptación`. Solo se marcan 
 
 - [x] H-08 y H-12. PID 1 conserva el intérprete correcto y sobrevive al montar procfs y dormir. `make repro-exe` y `make repro-procfs`.
 - [x] Cuatro montajes y 12 latidos de PID 1 sin reinicios en `make stability`.
-- [x] Comprobar los dos commits y siete parches y ejecutar la CI local con `make verify`.
+- [x] Comprobar los dos commits y ocho parches y ejecutar la CI local con `make verify`.
 - [x] Acotar la ventana del TSC y comprobar los dos valores de las VM que fallaron. `make test-clock`.
 - [ ] Validar el aprovisionamiento completo en un host vacío. El clon nuevo reutilizó dependencias y cachés.
 - [x] `rseq` (334): decisión tomada — ENOSYS consciente (ver COMPATIBILITY.md); implementarlo requiere hooks de scheduler.
-- [ ] Sonda diferencial POSIX de mutex, condición y timeout desde Linux y QEMU.
+- [x] Sonda diferencial POSIX de mutex, condición y timeout desde Linux y QEMU.
+- [x] Arranque de una consola real por PTY y cierre sin matar PID 1.
+- [x] El mismo initramfs obtiene el mismo SHA256 desde directorios y tiempos distintos.
+- [x] Persistencia ext2 en dos arranques, con disco de lectura protegido por QEMU.
+- [ ] Verificar recuperación tras corte y rendimiento en almacenamiento virtual.
 - [ ] Auditoría de syscalls con la lista Pareto de `research/linux-abi.md` (47 cubren programas reales).

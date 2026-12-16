@@ -5,13 +5,13 @@ Es la línea de trabajo de Rinux, no una rama que termine al arreglar una
 llamada. Las iteraciones se entregan por separado y avanzan con pruebas.
 No se fusiona ni se publica una versión desde aquí.
 
-| Frente | Próximo resultado que debe poder observarse |
-|---|---|
-| Arranque y herramientas | `make shell` fuera del equipo original y una prueba sobre su consola real; imágenes reproducibles con la misma entrada |
-| ABI y aplicaciones | Sonda diferencial de mutex, condición y timeout; Git y Python intercambiando datos reales, no solo arrancando |
-| Almacenamiento virtual | Escribir en un disco efímero, desmontar y leer los mismos bytes tras reiniciar. No tocar discos del anfitrión |
-| Red | Mantener verdes ifconfig, netlink y ambos servidores HTTP. Verificar por separado los cambios reales de enlace y rutas |
-| Proceso | Registrar comandos, versiones y huellas. Un fallo o un caso no probado no se registra como PASS |
+| Frente | Verificado | Próximo paso medible |
+|---|---|---|
+| Arranque y herramientas | [Consola real](../../tests/evidence/shell-2026-12-16.txt), [initramfs reproducible](../../tests/evidence/initramfs-2026-12-16.txt), dependencias antes de compilación | Repetir el aprovisionamiento desde un host vacío sin instalar fuera del entorno elegido |
+| ABI y aplicaciones | [42 casos](../../tests/evidence/conformance-guest-2026-12-16.txt), [tres sondas POSIX](../../tests/evidence/threads-2026-12-16.txt) y [almacenamiento de un objeto Git escrito por Python](../../tests/evidence/git-python-2026-12-16.txt) | Probar más operaciones de Git sin red y seleccionar una primera batería LTP pequeña |
+| Almacenamiento virtual | [Ext2 entre dos arranques](../../tests/evidence/storage-2026-12-16.txt), lectura protegida y desmontaje | Escribir un conjunto de varios tamaños y confirmar datos y metadatos después de reiniciar |
+| Red | [ifconfig, netlink y HTTP](../../tests/evidence/ifconfig-compat-2026-12-16.txt) | Probar rutas posteriores al cambio de prefijo y, por separado, cambios reales de flags |
+| Proceso | `make verify-full` coordina los frentes desde el mismo checkout | Registrar cada iteración desde una revisión fijada; preservar los límites sin probar |
 
 Un hito se cierra con su prueba y un commit reproducible, no con una
 promesa de compatibilidad completa. Sigue el siguiente frente con valor y

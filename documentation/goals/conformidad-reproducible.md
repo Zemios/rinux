@@ -69,5 +69,5 @@ La referencia de comportamiento es [netdevice(7)](https://man7.org/linux/man-pag
 suite integrada con `make repro-ifconfig`. El parche 0006 permitió cambiar y
 leer dirección y máscara; el 0007 hizo que `bind` usara la dirección
 actual. Se conservaron los [resultados anteriores y nuevos](../../tests/evidence/ifconfig-compat-2026-12-16.txt).
-El [siguiente hito](../../PROJECT_STATE.md#próximo-hito--sincronización-posix-reproducible)
-traslada el método diferencial a hilos, mutex y condiciones.
+El [backlog evolutivo](evolucion-rinux.md) continúa esta verificación con
+consola, disco virtual, herramientas e hilos.

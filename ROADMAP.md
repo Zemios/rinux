@@ -30,7 +30,7 @@ evidencia ejecutada en [PROJECT_STATE](PROJECT_STATE.md) o en [tests/evidence](t
 
 - [x] Base y vDSO fijados en `kernel/base.lock`, checkouts externos verificados antes del build.
 - [ ] Evaluar el espejo local sin convertir la base en una copia dentro del repo.
-- [x] Siete parches de Rinux comprobados por `make verify-base`.
+- [x] Ocho parches de Rinux comprobados por `make verify-base`.
 - [ ] Script `scripts/sync-base.sh` que actualiza la base y reaplica parches.
 - [ ] `make lint` y `make test` sobre la base vendorizada.
 
@@ -40,7 +40,7 @@ evidencia ejecutada en [PROJECT_STATE](PROJECT_STATE.md) o en [tests/evidence](t
 
 - [ ] LTP (subconjunto) ejecutado; tasa de éxito publicada en `COMPATIBILITY.md`.
 - [ ] gVisor syscall tests ejecutados.
-- [ ] Sonda diferencial de sincronización POSIX. Ver el [próximo hito](PROJECT_STATE.md#próximo-hito--sincronización-posix-reproducible).
+- [x] [Sonda diferencial](tests/evidence/threads-2026-12-16.txt) de mutex, condición y timeout.
 - [x] Inventario de la sonda con números directos, otras llamadas observadas y avisos sin implementar.
 - [ ] Extender el inventario a los demás programas sin confundir despacho con conformidad.
 - [x] Test diferencial contra Linux para 20 llamadas clave, más 22 escenarios de comportamiento.
@@ -51,7 +51,8 @@ evidencia ejecutada en [PROJECT_STATE](PROJECT_STATE.md) o en [tests/evidence](t
 
 - [ ] Init propio en Rust (no systemd) con supervisión y reinicio de servicios.
 - [ ] Utilidades base (coreutils-rs o propias) en la imagen.
-- [ ] FS persistente + shell + red.
+- [x] [Persistencia ext2](tests/evidence/storage-2026-12-16.txt) en dos arranques con disco virtual efímero.
+- [ ] Sistema integrado con FS persistente, servicios propios, shell y red.
 - [ ] Actualización atómica A/B con rollback probado.
 
 **Criterio de salida:** arrancar, ejecutar un servicio, actualizar, hacer rollback y volver a

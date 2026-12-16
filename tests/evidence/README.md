@@ -1,5 +1,17 @@
 # Evidencia de Rinux
 
+## Consola, empaquetado, almacenamiento y POSIX
+
+- [Consola](shell-2026-12-16.txt). Comandos enviados al prompt real en QEMU y salida sin pánico.
+- [Initramfs](initramfs-2026-12-16.txt). Huella idéntica en dos builds y distinta al cambiar el modo.
+- [Ext2](storage-2026-12-16.txt). Persistencia entre dos VMs. Se midió el límite de tamaño de bloque y el fallo de desmontaje antes del parche 0008.
+- [Hilos POSIX](threads-2026-12-16.txt). Tres casos con un mismo binario estático en Linux y Rinux.
+- [Aplicaciones](git-python-2026-12-16.txt). Git y Python intercambian un objeto real con el mismo identificador que en Linux.
+
+`make verify-full` añade estas comprobaciones y el servidor estándar de
+CPython a la suite base. No prueba automáticamente hardware, recuperación
+tras corte ni la totalidad del ABI.
+
 ## Ampliación del 16 de diciembre de 2026 · configuración IPv4
 
 [Comparación de ifconfig y bind](ifconfig-compat-2026-12-16.txt).

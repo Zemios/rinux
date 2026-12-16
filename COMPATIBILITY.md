@@ -9,7 +9,7 @@ probado, no todas las variantes de la llamada, aplicación o dispositivo.
 |---|---|---|
 | L0, estático | BusyBox, 22 escenarios POSIX y 20 comprobaciones ABI directas | x86-64 LP64, initramfs efímero |
 | L1, dinámico | `true`, `echo`, `dash`, Git y Python con glibc | Pruebas puntuales, no paquetes completos ni un gestor de dependencias |
-| L2, hilos y sincronización | Parcial. Señales, procesos y dos hilos de petición del servidor HTTP | No se han certificado pthreads ni futex |
+| L2, hilos y sincronización | Tres [pruebas diferenciales POSIX](tests/evidence/threads-2026-12-16.txt) y dos hilos del servidor HTTP | Mutex en contención, señal de condición y timeout monotónico. No es cobertura completa de pthreads o futex |
 | L3 y L4 | Sin validar | Navegador y contenedores fuera de este hito |
 
 ## Qué comparan los 42 casos
@@ -46,7 +46,7 @@ migraciones o interrupciones de secciones críticas con el planificador.
 | `make stability` | PASS | Un inicio, cuatro montajes (`/proc`, `/sys`, `/dev`, `/tmp`), 12 latidos ordenados y marca final tras 60 s del invitado |
 | `make repro-procfs` | PASS | PID 1 sobrevive al montar procfs y dormir 3 s |
 | `make repro-exe` | PASS | El intérprete de `/init` se comprueba desde procfs |
-| `make dynlink` | PASS | Ejecuta los binarios dinámicos por ruta absoluta. Git 2.47.3 imprime la versión y CPython 3.13.5 devuelve `1`. No se prueban clones ni proyectos Python |
+| `make dynlink` | PASS | Ejecuta los binarios dinámicos por ruta absoluta. Git 2.47.3 imprime la versión y CPython 3.13.5 devuelve `1`. Además, Python escribe JSON y Git lo almacena y recupera [sin cambiar los bytes](tests/evidence/git-python-2026-12-16.txt). No se prueban clonado remoto ni proyectos Python completos |
 | `make test-clock` | 5 PASS, solo host | Reproduce la aserción antigua y verifica la conversión acotada con los módulos Rust de la base. No certifica la calibración del TSC |
 
 ## Red IPv4
@@ -78,3 +78,17 @@ de 15 casos del día 3 y las sondas del día 4. La traza dinámica antigua no
 incluye Git ni identifica de forma inequívoca el ejecutable de `echo`.
 En la nueva se invoca explícitamente `/bin/echo-dyn`, no el builtin de la
 shell. El resultado actual no reescribe aquellas ejecuciones.
+
+## Almacenamiento virtual y consola
+
+[Ext2](tests/evidence/storage-2026-12-16.txt) con bloques de 4096 bytes
+en un disco virtio de 16 MiB. Se escribió un registro, se sincronizó y
+se desmontó. En otra VM se rechazó una escritura, se leyeron los mismos
+bytes y se desmontó sin cambiar la imagen. No se probó recuperación tras
+corte ni hardware físico. Bloques de 1024 bytes devolvieron EINVAL.
+
+[Consola](tests/evidence/shell-2026-12-16.txt) con comandos introducidos por
+un PTY y salida limpia de la shell. No se ha certificado control de trabajos.
+[Initramfs](tests/evidence/initramfs-2026-12-16.txt) idéntico con los mismos
+datos y epoch al cambiar directorio, hora y umask. El build completo no se
+declara reproducible bit a bit.

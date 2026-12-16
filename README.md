@@ -20,12 +20,13 @@ atomic updates and long-term maintainability.
 | Area | Measured on 2026-12-16 unless noted |
 |---|---|
 | Boot | QEMU TCG, UEFI/OVMF, 1 vCPU and 2 GiB. Four mounts and 12 ordered PID 1 heartbeats over 60 guest seconds |
-| Kernel | [Asterinas](https://github.com/asterinas/asterinas) `8c3943b` and Linux vDSO `8af5717`, [pinned with seven local patches](kernel/base.lock) |
+| Kernel | [Asterinas](https://github.com/asterinas/asterinas) `8c3943b` and Linux vDSO `8af5717`, [pinned with eight local patches](kernel/base.lock) |
 | ABI | [42 cases](tests/conformance/cases.txt), including 20 direct x86-64 syscall tests, with no failures or skips in either run. Not a syscall coverage percentage |
-| Userspace | Static BusyBox, dynamic GNU true and echo, dash, Git 2.47.3 and CPython 3.13.5. Smoke tests only |
+| Userspace | Static BusyBox and dynamic GNU true, echo and dash. Git and CPython [round-trip a JSON object](tests/evidence/git-python-2026-12-16.txt) in a real local repository |
 | Network | One modern virtio-net device. Netlink duplicate and new IPv4 address, TCP loopback and two HTTP 200s each from a socket probe and the unmodified CPython HTTP server |
 | IPv4 configuration | BusyBox changes an existing IPv4 address and netmask. The guest binds to the new address. Bringing a link up or down is not implemented |
-| Not established | Physical hardware, persistence, full Linux compatibility, LTP, gVisor, multi-interface binding or Internet access |
+| Storage | [Tested ext2](tests/evidence/storage-2026-12-16.txt) on a disposable virtio disk, write and read back after a second boot |
+| Not established | Physical hardware, journal or crash recovery, full Linux compatibility, LTP, gVisor, multi-interface binding or Internet access |
 
 ---
 
@@ -121,6 +122,13 @@ It stops on failure. On a slow software emulator, use
 `RINUX_ACCEL=tcg RINUX_TIMEOUT=900 make verify`. The HTTP check forwards only
 `127.0.0.1:18000` to the guest. Change the host port with `RINUX_HTTP_PORT`.
 
+For the [full set of project checks](documentation/goals/evolucion-rinux.md),
+run `make verify-full`. This adds the [interactive shell smoke](tests/evidence/shell-2026-12-16.txt),
+a [virtual disk round-trip](tests/evidence/storage-2026-12-16.txt), the
+[POSIX threads comparison](tests/evidence/threads-2026-12-16.txt) and
+CPython's standard server. `make shell` opens the real serial console in a local
+terminal. Exit QEMU with Ctrl-A, then X.
+
 For an additional VM using CPython's stock threaded HTTP server, run
 `make net-http-stdlib` after the build. Its name resolution is local only.
 The [server probe](tests/kernel/net-http-stdlib/README.md) is separate from
@@ -140,7 +148,7 @@ for tool versions, logs and the `make repro-ifconfig` regression.
 
 ```
 kernel/          dependency lock and local patch policy
-patches/         seven ordered changes applied to the external checkout
+patches/         eight ordered changes applied to the external checkout
 boot/            GRUB config, initramfs, boot path
 scripts/         setup, doctor, build, run, ISO, unsafe audit, QEMU boot harness
 documentation/   ADRs, incident log, design notes
@@ -180,7 +188,7 @@ We publish what we can prove, tier by tier:
 |---|---|---|
 | **L0** | Static binaries (`musl`/`busybox`), basic syscalls | partial — BusyBox ash runs |
 | **L1** | Dynamic linking against glibc | five executable smoke tests passed |
-| **L2** | Threads, futex, signals, `clone` | signal and process cases plus two HTTP worker threads observed, not full thread support |
+| **L2** | Threads, futex, signals, `clone` | signal and process cases, mutex, condition and monotonic timeout tested. Not complete thread support |
 | **L3** | A browser (namespaces, seccomp, io_uring, DRM) | out of scope for now |
 | **L4** | Containers (cgroups v2, overlayfs, netlink) | out of scope for now |
 
@@ -238,6 +246,7 @@ Architecture is decided in dated, immutable records — not in chat threads:
 | [0005](patches/0005-tsc-coeff-window.patch) | Bound the TSC conversion window to its multiplication budget; this does not calibrate the clock |
 | [0006](patches/0006-ifconfig-ipv4-ioctls.patch) | Configure an existing IPv4 CIDR via ioctl with CAP_NET_ADMIN |
 | [0007](patches/0007-bind-current-ipv4.patch) | Check the current IPv4 address when binding a socket |
+| [0008](patches/0008-ext2-preserve-readonly-atime.patch) | Do not dirty ext2 access times while reading a read-only filesystem |
 
 [Upstream status](documentation/upstream/README.md) is tracked separately.
 A local fix or an open pull request does not imply an upstream merge.

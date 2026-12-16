@@ -1,0 +1,25 @@
+# make threads · 2026-12-16 · QEMU 10.0.13 TCG · q35 · 1 vCPU · 2 GiB · OVMF
+# Mismo ELF estático Linux x86-64 en el host y en el invitado.
+# Se observaron entradas SYS_FUTEX, pero no se certifica todo futex.
+
+723e74823475c03fd97de835d57bc9ce355dde92ea132183ecc68a7dd4758a0e  threads
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+0828b625e88bae20f9b574f62b936573c1857ad09e96aeb5291b816a3dd31808  initramfs.cpio.gz
+58f230b5d1d79a641ddbd16fbd3772ec03d1199e1ca6b3d51f0e90343322609a  rinux.iso
+
+# Linux
+THREADS_START
+THREADS_MUTEX_PASS
+THREADS_CONDITION_PASS
+THREADS_TIMEOUT_PASS
+THREADS_END
+PASS: Linux threads reference (3 cases)
+
+# Rinux
+THREADS_START
+THREADS_MUTEX_PASS
+THREADS_CONDITION_PASS
+THREADS_TIMEOUT_PASS
+THREADS_END
+RINUX_PROBE_EXIT=0
+PASS: Rinux threads (tcg)

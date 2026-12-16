@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from check_results import BOOT_RECORDS, EXPECTED, SHELL_RECORDS, manifest, validate
+from check_results import BOOT_RECORDS, EXPECTED, SHELL_RECORDS, THREAD_RECORDS, manifest, validate
 
 
 class TranscriptTests(unittest.TestCase):
@@ -83,6 +83,17 @@ class TranscriptTests(unittest.TestCase):
                     log + "Uncaught panic:\n"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 validate(bad, "shell-smoke")
+
+    def test_thread_reference_and_guest_are_not_interchangeable(self):
+        host = "\n".join(THREAD_RECORDS) + "\n"
+        guest = host + "RINUX_PROBE_EXIT=0\n"
+        validate(host, "threads-reference")
+        validate(guest, "threads")
+        for suite, bad in (("threads-reference", guest), ("threads", host),
+                           ("threads", guest.replace("THREADS_TIMEOUT_PASS\n", "")),
+                           ("threads", guest.replace("EXIT=0", "EXIT=1"))):
+            with self.subTest(suite=suite, bad=bad), self.assertRaises(ValueError):
+                validate(bad, suite)
 
     def test_bad_manifest(self):
         with tempfile.TemporaryDirectory() as root:

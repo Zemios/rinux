@@ -4,7 +4,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .NOTPARALLEL: verify-guest
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke test-initramfs storage-smoke
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke test-initramfs storage-smoke threads threads-host
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -53,7 +53,11 @@ test-clock: ## Prueba el límite de ciclos TSC sobre la base fijada
 	@bash scripts/test-clock.sh
 test-runner: ## Comprueba que se rechazan resultados falsos o incompletos
 	@python3 -B -m unittest discover -s tests/runner -v
-verify-host: test-runner conformance-host ## Verifica el comparador y Linux, sin certificar Rinux
+threads-host: ## Ejecuta la misma sonda POSIX solo en Linux
+	@python3 -B scripts/run_guest.py threads-reference
+threads: ## Compara mutex, señal de condición y timeout en Linux y Rinux
+	@python3 -B scripts/run_guest.py threads
+verify-host: test-runner conformance-host threads-host ## Verifica el comparador y Linux, sin certificar Rinux
 	@echo "SKIP: Rinux guest not requested (run make conformance)"
 conformance: ## Conformidad diferencial Linux vs Rinux (mismo binario)
 	@bash scripts/conformance.sh

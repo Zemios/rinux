@@ -6,9 +6,14 @@ from pathlib import Path
 
 CASES = Path(__file__).resolve().parents[1] / "tests/conformance/cases.txt"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-PROTOCOL = ("RINUX_PROBE_EXIT", "GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REPRO_", "DYN_", "NET_", "DISK_")
+PROTOCOL = ("RINUX_PROBE_EXIT", "GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REPRO_", "DYN_", "NET_", "DISK_", "THREADS_")
+THREAD_RECORDS = (
+    "THREADS_START", "THREADS_MUTEX_PASS", "THREADS_CONDITION_PASS", "THREADS_TIMEOUT_PASS", "THREADS_END",
+)
+
 # Only protocol records are compared: QEMU also logs firmware and kernel messages.
 EXPECTED = {
+    "threads": THREAD_RECORDS,
     "procfs-sleep": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_SURVIVED"),
     "proc-self-exe": (
         "REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_INIT_EXE_OK", "REPRO_EXE_OK", "REPRO_SURVIVED",
@@ -69,7 +74,7 @@ def manifest(path=CASES):
 
 
 def validate(text, suite):
-    host = suite == "reference"
+    host = suite in ("reference", "threads-reference")
     prefixes = PROTOCOL
     if suite == "shell-smoke":
         text = re.sub(r"\r+\n", "\n", text)
@@ -82,6 +87,8 @@ def validate(text, suite):
             "RINUX_BOOT_COMPLETE", "RINUX_MODE=", "MOUNT ", "RINUX_MOUNTS_DONE",
             "RINUX_ALIVE", "RINUX_STABLE_60S",
         )
+    elif suite == "threads-reference":
+        expected = THREAD_RECORDS
     elif suite in ("reference", "conformance"):
         cases = manifest()
         expected = ["CONFORMANCE_START", *(f"TEST {name} PASS" for name in cases),
@@ -92,7 +99,7 @@ def validate(text, suite):
         expected = list(EXPECTED[suite])
 
     if not host and suite not in BOOT_RECORDS and suite != "shell-smoke":
-        expected.append("RINUX_PROBE_EXIT=0")
+        expected = [*expected, "RINUX_PROBE_EXIT=0"]
     if not host:
         if "Uncaught panic" in text or "Kernel panic" in text:
             raise ValueError(f"{suite}: guest kernel panic")
@@ -114,7 +121,7 @@ def validate(text, suite):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=["reference", "conformance", "shell-smoke", *EXPECTED, *BOOT_RECORDS])
+    parser.add_argument("suite", choices=["reference", "conformance", "threads-reference", "shell-smoke", *EXPECTED, *BOOT_RECORDS])
     parser.add_argument("log", type=Path)
     args = parser.parse_args()
     try:

@@ -54,10 +54,16 @@ def build_probe(target, *sources):
             "-o", target, *sources], check=True)
 
 
-def reference(work, report):
-    probe = work / "conformance"
-    build_probe(probe, ROOT / "tests/conformance/syscalls.c",
-                ROOT / "tests/conformance/abi.c")
+def reference(work, report, threads=False):
+    if threads:
+        probe = work / "threads"
+        reference_suite = "threads-reference"
+        build_probe(probe, "-pthread", ROOT / "tests/kernel/threads/probe.c")
+    else:
+        probe = work / "conformance"
+        reference_suite = "reference"
+        build_probe(probe, ROOT / "tests/conformance/syscalls.c",
+                    ROOT / "tests/conformance/abi.c")
     fingerprint(probe, report)
     log = report / "linux.log"
     with log.open("wb") as stream:
@@ -65,8 +71,11 @@ def reference(work, report):
     text = log.read_text(encoding="utf-8")
     print(text, end="", flush=True)
     result.check_returncode()
-    validate(text, "reference")
-    print(f"PASS: Linux reference ({len(manifest())} cases)", flush=True)
+    validate(text, reference_suite)
+    if threads:
+        print("PASS: Linux threads reference (3 cases)", flush=True)
+    else:
+        print(f"PASS: Linux reference ({len(manifest())} cases)", flush=True)
     return probe
 
 
@@ -136,7 +145,7 @@ def prepare(suite, work, report, probe):
     shutil.copy2(ROOT / "tests/kernel" / suite / "init", root / "test-case")
     (root / "init").chmod(0o755)
     if probe:
-        shutil.copy2(probe, root / "conformance")
+        shutil.copy2(probe, root / probe.name)
     if suite in STORAGE_CASES:
         (root / "mnt").mkdir()
         for applet in ("cmp", "ls", "mv", "sync", "umount"):
@@ -390,7 +399,7 @@ def storage_smoke(work, report, mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cases = [name for name in EXPECTED if name not in STORAGE_CASES]
-    parser.add_argument("suite", choices=["reference", "conformance", "shell", "shell-smoke",
+    parser.add_argument("suite", choices=["reference", "conformance", "threads-reference", "shell", "shell-smoke",
                                           "storage-smoke", *cases, *BOOT_RECORDS])
     suite = parser.parse_args().suite
     try:
@@ -401,8 +410,10 @@ def main():
         print(f"Artifacts: {report}", flush=True)
         with tempfile.TemporaryDirectory(prefix="run.", dir=ROOT / "build") as directory:
             work = Path(directory)
-            probe = reference(work, report) if suite in ("reference", "conformance") else None
-            if suite == "reference":
+            probe = None
+            if suite in ("reference", "conformance", "threads-reference", "threads"):
+                probe = reference(work, report, threads=suite.startswith("threads"))
+            if suite in ("reference", "threads-reference"):
                 return 0
             mode = acceleration()
             requirements(suite)

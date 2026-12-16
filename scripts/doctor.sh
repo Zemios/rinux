@@ -6,6 +6,11 @@ ROOT="${RINUX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 BASE="${RINUX_BASE:-$HOME/asterinas}"
 OVMF="${RINUX_OVMF_DIR:-/usr/share/OVMF}"
 BUSYBOX="${RINUX_BUSYBOX:-/bin/busybox}"
+profile="${1:-build}"
+case "$profile" in
+  build|--verify|--extended) ;;
+  *) echo "Usage: scripts/doctor.sh [--verify|--extended]" >&2; exit 2 ;;
+esac
 FAIL=0
 ok()   { printf '  [ok]    %s\n' "$1"; }
 bad()  { printf '  [FALTA] %s\n' "$1"; FAIL=1; }
@@ -29,7 +34,9 @@ if [[ -f $toolchain ]]; then
 else
   bad "missing $toolchain (make setup)"
 fi
-tools=(cargo cargo-osdk python3 gcc make cpio gzip file qemu-system-x86_64 xorriso mformat mcopy)
+tools=(cargo cargo-osdk python3 gcc make cpio gzip file qemu-system-x86_64 xorriso
+       mformat mcopy realpath find sort touch)
+if [[ $profile != build ]]; then tools+=(curl ldd); fi
 if [[ -n ${RINUX_GRUB_DIR:-} ]]; then
   tools+=(grub-mkimage mmd)
   [[ -f "$RINUX_GRUB_DIR/multiboot2.mod" ]] || bad "$RINUX_GRUB_DIR/multiboot2.mod"
@@ -39,8 +46,29 @@ fi
 for tool in "${tools[@]}"; do
   if command -v "$tool" >/dev/null; then ok "$tool"; else bad "$tool"; fi
 done
+if command -v cpio >/dev/null; then
+  help=$(LC_ALL=C cpio --help)
+  [[ $help == *--reproducible* ]] || bad "GNU cpio with --reproducible"
+fi
+if [[ $profile != build ]]; then
+  for binary in /usr/bin/python3 /usr/bin/git /bin/true /bin/echo /bin/dash; do
+    if [[ -x "$binary" ]]; then ok "$binary"; else bad "$binary"; fi
+  done
+  if command -v gcc >/dev/null; then
+    libc=$(gcc -print-file-name=libc.a)
+    if [[ -f $libc ]]; then ok "static libc"; else bad "static libc required by native reference"; fi
+  fi
+fi
 if [[ -x $BUSYBOX ]] && LC_ALL=C file -Lb "$BUSYBOX" | grep -Eq 'static(ally linked|-pie linked)'; then
   ok "$BUSYBOX (static)"
+  if [[ $profile != build ]]; then
+    applets=$(LC_ALL=C "$BUSYBOX" --list)
+    needed=(sh mount sleep cat readlink timeout ip ifconfig grep)
+    if [[ $profile == --extended ]]; then needed+=(cmp ls mke2fs mv sync umount); fi
+    for name in "${needed[@]}"; do
+      grep -Fxq -- "$name" <<< "$applets" || bad "BusyBox applet $name"
+    done
+  fi
 else
   bad "static BusyBox: $BUSYBOX"
 fi

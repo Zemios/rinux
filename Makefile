@@ -4,7 +4,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .NOTPARALLEL: verify-guest
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke test-initramfs storage-smoke threads threads-host
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke test-initramfs storage-smoke threads threads-host verify-tools verify-full
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -39,8 +39,20 @@ image: ## Genera la ISO arrancable
 	@bash scripts/run.sh image
 clean: ## Limpia artefactos de build
 	@bash scripts/run.sh clean
-verify: ci ## Desde la base fijada hasta la prueba HTTP, sin ocultar fallos
+verify-tools: ## Comprueba dependencias de la suite completa antes de compilar
+	@bash scripts/doctor.sh --verify
+verify: ## Desde la base fijada hasta la prueba HTTP, sin ocultar fallos
+	@$(MAKE) verify-tools
+	@$(MAKE) ci
 	@$(MAKE) verify-guest
+verify-full: ## Verificación más consola, ext2, hilos y servidor estándar de Python
+	@bash scripts/doctor.sh --extended
+	@$(MAKE) verify
+	@$(MAKE) shell-smoke
+	@$(MAKE) storage-smoke
+	@$(MAKE) threads
+	@$(MAKE) net-http-stdlib
+	@echo "PASS: Rinux extended suite"
 ci: ## Entorno, base, reloj, build, arranque y estabilidad
 	@bash scripts/ci.sh
 repro-procfs: ## Reproduce H-08 (procfs + sleep). Debe imprimir PASS

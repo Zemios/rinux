@@ -14,14 +14,16 @@ python3 -B - <<'PY'
 from pathlib import Path
 from scripts.check_results import BOOT_RECORDS, EXPECTED, validate
 
-for name in ("reference", *BOOT_RECORDS, "conformance", *EXPECTED):
-    runs = Path("tests/artifacts").glob(f"{name}.*")
+reference = ("reference", "threads-reference")
+for name in (*reference, *BOOT_RECORDS, "conformance", "shell-smoke", *EXPECTED):
+    artifacts = Path("tests/artifacts")
+    runs = artifacts.glob(f"storage-smoke.*/{name}" if name.startswith("storage-") else f"{name}.*")
     run = max((path for path in runs if path.is_dir()), key=lambda path: path.stat().st_mtime, default=None)
     if run is None:
         print(f"{name}: sin ejecutar")
         continue
     try:
-        log = run / ("linux.log" if name == "reference" else "serial.log")
+        log = run / ("linux.log" if name in reference else "serial.log")
         validate(log.read_bytes().decode("utf-8", errors="replace"), name)
         message = "traza completa"
     except (OSError, ValueError):

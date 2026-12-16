@@ -1,0 +1,39 @@
+# Rinux 2026-12-16 · QEMU TCG, 1 vCPU, 2 GiB, OVMF, x86-64
+
+# Antes del parche 0005. Dos ejecuciones independientes; frecuencias medidas por la VM, no por el host.
+
+kernel.elf sha256 614ce675ff0d6f1a892221ba0b86560267687f9d90a43a64710cdc68a34b2145
+INFO: TSC frequency: 11502563800 Hz
+ERROR: Uncaught panic:
+assertion failed: max_multiplier < (1 << 40)
+
+kernel.elf sha256 614ce675ff0d6f1a892221ba0b86560267687f9d90a43a64710cdc68a34b2145
+INFO: TSC frequency: 11601039060 Hz
+ERROR: Uncaught panic:
+assertion failed: max_multiplier < (1 << 40)
+
+# make test-clock en Linux. Una prueba exige reproducir el pánico anterior.
+test normal_rates_keep_the_same_conversion ... ok
+test previous_window_reproduces_the_assertion - should panic ... ok
+test subsecond_window_is_not_representable - should panic ... ok
+test observed_and_boundary_rates_fit_the_budget ... ok
+test zero_rate_is_not_a_valid_clock - should panic ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+# Kernel con 0005, misma base. Frecuencias no forzadas.
+
+boot
+INFO: TSC frequency: 3294486400 Hz
+RINUX_BOOT_COMPLETE
+
+stability
+INFO: TSC frequency: 2863459710 Hz
+RINUX_BOOT_COMPLETE
+RINUX_STABLE_60S
+
+conformance
+INFO: TSC frequency: 2679723540 Hz
+RESULT pass=42 fail=0 skip=0
+RINUX_PROBE_EXIT=0
+
+kernel.elf sha256 0b0577b98847c652b523e34d509a629cd54b21723b4624ad10c2f746054a8ba8

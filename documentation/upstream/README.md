@@ -3,7 +3,7 @@
 Consulta de solo lectura el 16 de diciembre de 2026 (Europe/Madrid). Los cuatro
 PR figuraban **abiertos y sin fusionar**. El estado puede cambiar; cada enlace
 lleva al PR original. La base sigue fijada en
-[`8c3943b`](../../kernel/base.lock) y conserva los cuatro parches en orden.
+[`8c3943b`](../../kernel/base.lock) y conserva en orden los cuatro parches propuestos.
 No hay que reenviarlos.
 
 | Parche local | PR | Cabeza consultada | Alcance que se contrasta en Rinux |
@@ -18,6 +18,10 @@ por fichero con el parche versionado, excluyendo metadatos y contexto del diff.
 Coincidieron los 8 ficheros de #4460 y los 3 de #4461. Esto no sustituye las
 [pruebas del invitado](../../tests/evidence/README.md) ni demuestra que
 el puerto comodín esté registrado en todas las interfaces.
+
+El [parche 0005](../../patches/0005-tsc-coeff-window.patch) solo se mantiene
+en Rinux. Su [regresión de reloj](../../tests/evidence/clock-2026-12-16.txt)
+no forma parte de estos cuatro PR. No se envió ninguna modificación a Asterinas.
 
 ## Contexto histórico de las dos primeras propuestas
 

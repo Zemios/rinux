@@ -1,0 +1,7 @@
+# make repro-ifconfig (fuera de make verify)
+kernel.elf sha256 0b0577b98847c652b523e34d509a629cd54b21723b4624ad10c2f746054a8ba8
+REPRO_START
+ifconfig: SIOCSIFADDR: Inappropriate ioctl for device
+REPRO_IOCTL_RC=1
+RINUX_PROBE_EXIT=1
+FAIL: ifconfig-addr record 2: expected 'REPRO_IOCTL_RC=0', got 'REPRO_IOCTL_RC=1'

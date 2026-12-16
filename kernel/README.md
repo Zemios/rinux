@@ -11,11 +11,13 @@ copied into this repository: a fork you cannot rebase is a fork you cannot maint
 ```bash
 scripts/base.sh fetch     # clone the base at the locked commit (and the vDSO it needs)
 scripts/base.sh apply     # apply patches/*.patch in order
+make verify-base          # check both HEADs and reverse applicability of all five patches
 scripts/base.sh status    # pinned commit, real commit, dirty files, patch state
 scripts/base.sh revert    # go back to a pristine base
 ```
 
-`make setup` runs `fetch` and `apply` automatically, so a fresh clone builds without manual steps.
+`make setup` runs `fetch`, `apply` and `check`. The latter checks both commits and patch contexts,
+not unrelated local edits. Use isolated checkouts for reproducible measurements.
 
 ## Patch rules
 
@@ -36,3 +38,11 @@ A patch is accepted only if it:
 | `0002-proc-exe-interpreter.patch` | `/proc/pid/exe` must report the ELF actually loaded (the interpreter for shebang scripts), not the script path | validated (BusyBox applet dispatch; `make repro-procfs` passes) |
 | `patches/0003-netlink-newaddr-ack.patch` | netlink: ACK con pid correcto (sin cuelgue) y handler RTM_NEWADDR/NEWLINK IPv4 | validado (repro netlink-newaddr PASS) |
 | `patches/0004-wildcard-bind.patch` | INADDR_ANY binds work (lookup, listener matching, smoltcp listen endpoint) | validado (HTTP E2E con bind 0.0.0.0) |
+| `0005-tsc-coeff-window.patch` | Limit the TSC conversion window to fewer than 2^40 cycles | Local only. [Clock traces and five host tests](../tests/evidence/clock-2026-12-16.txt) |
+
+The old fixed window multiplied the measured rate by 100 seconds. In two TCG
+runs this exceeded the bound checked in `Coeff::new` before PID 1 could start.
+Patch 0005 uses the smaller of 100 seconds and the longest representable whole
+window. It preserves the assertion, the TSC frequency and the update cadence.
+The measured high rates are replayed in `make test-clock`; later VM boots did
+not force those rates. This is not a clock calibration fix.

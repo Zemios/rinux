@@ -1,0 +1,45 @@
+CONFORMANCE_START
+TEST file_rw PASS
+TEST stat_size PASS
+TEST mkdir_rmdir PASS
+TEST rename PASS
+TEST unlink PASS
+TEST getpid PASS
+TEST fork_wait_exit PASS
+TEST pipe_fork PASS
+TEST dup2 PASS
+TEST chdir_getcwd PASS
+TEST mmap_anon PASS
+TEST nanosleep PASS
+TEST signal_usr1 PASS
+TEST gettimeofday PASS
+TEST proc_self_exe PASS
+TEST open_enoent PASS
+TEST pread_offset PASS
+TEST pwrite_offset PASS
+TEST ftruncate_size PASS
+TEST dup_cloexec PASS
+TEST poll_readable PASS
+TEST pipe_eof PASS
+TEST abi_openat PASS
+TEST abi_write PASS
+TEST abi_lseek PASS
+TEST abi_read PASS
+TEST abi_pwrite64 PASS
+TEST abi_pread64 PASS
+TEST abi_fstat PASS
+TEST abi_ftruncate PASS
+TEST abi_dup PASS
+TEST abi_fcntl PASS
+TEST abi_dup2 PASS
+TEST abi_close PASS
+TEST abi_mkdir PASS
+TEST abi_rename PASS
+TEST abi_getcwd PASS
+TEST abi_chdir PASS
+TEST abi_unlink PASS
+TEST abi_rmdir PASS
+TEST abi_pipe2 PASS
+TEST abi_poll PASS
+RESULT pass=42 fail=0 skip=0
+CONFORMANCE_END

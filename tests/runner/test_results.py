@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from check_results import EXPECTED, manifest, validate
+from check_results import BOOT_RECORDS, EXPECTED, manifest, validate
 
 
 class TranscriptTests(unittest.TestCase):
@@ -56,6 +56,23 @@ class TranscriptTests(unittest.TestCase):
                     self.guest + "[1.0] ERROR : Uncaught panic:\\n"):
             with self.assertRaises(ValueError):
                 validate(bad, "conformance")
+
+    def test_boot_cannot_claim_stability(self):
+        boot = "RINUX_BOOT_COMPLETE\n"
+        validate(boot, "boot")
+        with self.assertRaises(ValueError):
+            validate(boot, "stability")
+        with self.assertRaises(ValueError):
+            validate(boot * 2, "boot")
+
+    def test_stability_requires_ordered_heartbeats_mounts_and_no_panic(self):
+        log = "\n".join(BOOT_RECORDS["stability"]) + "\n"
+        validate(log, "stability")
+        for bad in (log + "Kernel panic\n", log.replace("ALIVE 9", "ALIVE 8"),
+                    log.replace("proc: OK", "proc: rc=1"), log.replace("ALIVE 1\n", ""),
+                    log.replace("RINUX_STABLE_60S\n", ""), log + "RINUX_BOOT_COMPLETE\n"):
+            with self.assertRaises(ValueError):
+                validate(bad, "stability")
 
     def test_bad_manifest(self):
         with tempfile.TemporaryDirectory() as root:

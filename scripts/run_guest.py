@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from check_results import ANSI, EXPECTED, manifest, validate
+from check_results import ANSI, BOOT_RECORDS, EXPECTED, manifest, validate
 
 ROOT = Path(os.environ.get("RINUX_HOME", Path(__file__).resolve().parents[1])).resolve()
 KERNEL = ROOT / "build/kernel.elf"
@@ -70,16 +70,23 @@ def acceleration():
 
 
 def requirements(suite):
+    require_tools(QEMU)
+    for path in (CODE, VARS):
+        if not path.is_file():
+            raise Blocked(f"missing {path}")
+    if suite in BOOT_RECORDS:
+        if not (ROOT / "build/rinux.iso").is_file():
+            raise Blocked("missing build/rinux.iso; run make image first")
+        return
     if not KERNEL.is_file():
         raise Blocked("missing build/kernel.elf; run make build first")
-    require_tools(QEMU, "cpio", "gzip", "xorriso", "file")
+    require_tools("cpio", "gzip", "xorriso", "file")
     if os.environ.get("RINUX_GRUB_DIR"):
         require_tools("grub-mkimage", "mformat", "mmd", "mcopy")
     else:
         require_tools("grub-mkrescue")
-    for path in (BUSYBOX, CODE, VARS):
-        if not path.is_file():
-            raise Blocked(f"missing {path}")
+    if not BUSYBOX.is_file():
+        raise Blocked(f"missing {BUSYBOX}")
     if not re.search(r"static(ally linked|-pie linked)", sp.check_output(
             ["file", "-Lb", BUSYBOX], text=True, env={**os.environ, "LC_ALL": "C"})):
         raise Blocked("the guest requires a static BusyBox")
@@ -161,7 +168,9 @@ def guest(suite, work, report, image, mode):
     serial.touch()
     variables = work / "vars.fd"
     shutil.copy2(VARS, variables)
-    command = [QEMU, "-m", "2G", "-smp", "2" if mode == "kvm" else "1", "-accel", mode,
+    cpus = os.environ.get("BOOT_CPUS", "2" if mode == "kvm" else "1")
+    memory = os.environ.get("BOOT_MEM", "2G")
+    command = [QEMU, "-m", memory, "-smp", cpus, "-accel", mode,
                "-cpu", "host" if mode == "kvm" else "max", "-machine", "q35", "-vga", "std",
                "-display", "none", "-monitor", "none", "-boot", "d", "-no-reboot",
                "-cdrom", image, "-serial", f"file:{serial}",
@@ -182,11 +191,12 @@ def guest(suite, work, report, image, mode):
     else:
         command += ["-nic", "none"]
 
-    timeout = int(os.environ.get("RINUX_TIMEOUT", "300" if mode == "tcg" else "120"))
+    default = "480" if mode == "tcg" else "150"
+    timeout = int(os.environ.get("RINUX_TIMEOUT", os.environ.get("BOOT_TIMEOUT", default)))
     deadline = time.monotonic() + timeout
-    end = "RINUX_PROBE_EXIT="
+    end = BOOT_RECORDS[suite][-1] if suite in BOOT_RECORDS else "RINUX_PROBE_EXIT="
     contacted = False
-    print(f"QEMU: {suite}, {mode}, timeout={timeout}s", flush=True)
+    print(f"QEMU: {suite}, {mode}, cpus={cpus}, ram={memory}, timeout={timeout}s", flush=True)
     with (report / "qemu.log").open("wb") as stream:
         process = sp.Popen(command, stdout=stream, stderr=sp.STDOUT)
         try:
@@ -221,7 +231,7 @@ def guest(suite, work, report, image, mode):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=["reference", "conformance", *EXPECTED])
+    parser.add_argument("suite", choices=["reference", "conformance", *EXPECTED, *BOOT_RECORDS])
     suite = parser.parse_args().suite
     try:
         (ROOT / "build").mkdir(exist_ok=True)
@@ -236,9 +246,15 @@ def main():
                 return 0
             mode = acceleration()
             requirements(suite)
-            image = prepare(suite, work, report, probe)
+            if suite in BOOT_RECORDS:
+                image = ROOT / "build/rinux.iso"
+                fingerprint(image, report)
+            else:
+                image = prepare(suite, work, report, probe)
             guest(suite, work, report, image, mode)
             print(f"PASS: Rinux {suite} ({mode})")
+            if suite in BOOT_RECORDS:
+                print("RESULTADO: PASS")
     except Blocked as error:
         print(f"BLOCKED: {error}", file=sys.stderr)
         return 2

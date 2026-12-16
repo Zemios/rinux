@@ -14,7 +14,6 @@ ELF_SRC="$RINUX_BASE/target/osdk/asterinas-osdk-bin.elf"
 KERNEL="$ART/kernel.elf"
 INITRD="$ART/initramfs.cpio.gz"
 ISO="$ART/rinux.iso"
-MARKER="RINUX_BOOT_COMPLETE"
 
 die() { echo "FALLO: $*" >&2; exit 1; }
 [ -d "$RINUX_BASE/kernel" ] || die "no existe la base en $RINUX_BASE (ejecuta 'make setup')"
@@ -45,13 +44,7 @@ case "${1:-}" in
   image) build_initramfs; build_image; echo "OK: $ISO" ;;
   boot)
     build_image
-    cp -f /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/OVMF_VARS.fd || die "OVMF_VARS"
-    bash "$RINUX_HOME/scripts/qemu-boot.sh" --cdrom "$ISO" --marker "$MARKER" \
-      --timeout "${BOOT_TIMEOUT:-150}" --memory "${BOOT_MEM:-2G}" --cpus "${BOOT_CPUS:-2}" \
-      --tag rinux-boot \
-      --extra "-machine q35 -vga std" \
-      --extra "-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd" \
-      --extra "-drive if=pflash,format=raw,file=/tmp/OVMF_VARS.fd"
+    python3 -B "$RINUX_HOME/scripts/run_guest.py" boot
     ;;
   test)
     ( cd "$RINUX_BASE" && cargo test --workspace --exclude asterinas 2>&1 | tail -20 )

@@ -26,6 +26,16 @@ EXPECTED = {
 }
 
 
+BOOT_RECORDS = {
+    "boot": ["RINUX_BOOT_COMPLETE"],
+    "stability": [
+        "RINUX_BOOT_COMPLETE", "RINUX_MODE=stability", "MOUNT proc -> /proc: OK",
+        "MOUNT sysfs -> /sys: OK", "MOUNT devtmpfs -> /dev: OK", "MOUNT tmpfs -> /tmp: OK",
+        "RINUX_MOUNTS_DONE", *(f"RINUX_ALIVE {n}" for n in range(1, 13)), "RINUX_STABLE_60S",
+    ],
+}
+
+
 def manifest(path=CASES):
     cases = path.read_text(encoding="ascii").splitlines()
     if (len(cases) < 20 or len(set(cases)) != len(cases)
@@ -36,7 +46,14 @@ def manifest(path=CASES):
 
 def validate(text, suite):
     host = suite == "reference"
-    if suite in ("reference", "conformance"):
+    prefixes = PROTOCOL
+    if suite in BOOT_RECORDS:
+        expected = BOOT_RECORDS[suite]
+        prefixes = ("RINUX_BOOT_COMPLETE",) if suite == "boot" else (
+            "RINUX_BOOT_COMPLETE", "RINUX_MODE=", "MOUNT ", "RINUX_MOUNTS_DONE",
+            "RINUX_ALIVE", "RINUX_STABLE_60S",
+        )
+    elif suite in ("reference", "conformance"):
         cases = manifest()
         expected = ["CONFORMANCE_START", *(f"TEST {name} PASS" for name in cases),
                     f"RESULT pass={len(cases)} fail=0 skip=0", "CONFORMANCE_END"]
@@ -45,8 +62,9 @@ def validate(text, suite):
     else:
         expected = list(EXPECTED[suite])
 
-    if not host:
+    if not host and suite not in BOOT_RECORDS:
         expected.append("RINUX_PROBE_EXIT=0")
+    if not host:
         if "Uncaught panic" in text or "Kernel panic" in text:
             raise ValueError(f"{suite}: guest kernel panic")
 
@@ -54,7 +72,7 @@ def validate(text, suite):
     records = []
     for line in ANSI.sub("", text).splitlines(keepends=True):
         value = line.rstrip("\r\n")
-        if host or value.startswith(PROTOCOL):
+        if host or value.startswith(prefixes):
             if not line.endswith("\n"):
                 raise ValueError(f"{suite}: truncated record {value!r}")
             records.append(value)
@@ -67,7 +85,7 @@ def validate(text, suite):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=["reference", "conformance", *EXPECTED])
+    parser.add_argument("suite", choices=["reference", "conformance", *EXPECTED, *BOOT_RECORDS])
     parser.add_argument("log", type=Path)
     args = parser.parse_args()
     try:

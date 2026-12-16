@@ -50,6 +50,8 @@ i=0
 while [ $i -lt 12 ]; do
     i=$((i + 1))
     echo "RINUX_ALIVE $i"
-    sleep 5
+    sleep 5 || exit 1
 done
 echo RINUX_STABLE_60S
+# Keep PID 1 alive until the host stops the VM.
+while :; do sleep 60 || exit 1; done

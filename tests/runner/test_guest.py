@@ -23,7 +23,7 @@ class EnvironmentTests(unittest.TestCase):
             result = sp.run([sys.executable, "-B", SCRIPTS / "run_guest.py", "netlink-newaddr"],
                             capture_output=True, text=True, env=env)
             self.assertEqual(result.returncode, 2)
-            self.assertIn("BLOCKED: missing build/kernel.elf", result.stderr)
+            self.assertIn("BLOCKED: missing", result.stderr)
             self.assertNotIn("PASS", result.stdout)
 
     def test_invalid_repro_is_not_a_path(self):

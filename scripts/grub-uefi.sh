@@ -19,7 +19,7 @@ EOF
 grub-mkimage -O x86_64-efi -d "${RINUX_GRUB_DIR:?Missing GRUB module directory}" \
     -o "$work/BOOTX64.EFI" -p /boot/grub -c "$work/early.cfg" \
     iso9660 part_gpt part_msdos fat search search_fs_file normal configfile \
-    serial terminal echo test multiboot2 boot
+    serial terminal echo test multiboot2 boot efi_gop all_video
 cp "$work/BOOTX64.EFI" "$work/iso/EFI/BOOT/"
 esp="$work/iso/efi.img"
 mformat -i "$esp" -C -T 16384 ::

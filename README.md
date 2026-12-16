@@ -123,7 +123,7 @@ It stops on failure. On a slow software emulator, use
 `127.0.0.1:18000` to the guest. Change the host port with `RINUX_HTTP_PORT`.
 
 For the [full set of project checks](documentation/goals/evolucion-rinux.md),
-run `make verify-full`. This adds the [interactive shell smoke](tests/evidence/shell-2026-12-16.txt),
+run [`make verify-full`](tests/evidence/verify-full-2026-12-16.txt). This adds the [interactive shell smoke](tests/evidence/shell-2026-12-16.txt),
 a [virtual disk round-trip](tests/evidence/storage-2026-12-16.txt), the
 [POSIX threads comparison](tests/evidence/threads-2026-12-16.txt) and
 CPython's standard server. `make shell` opens the real serial console in a local

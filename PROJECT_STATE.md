@@ -17,7 +17,7 @@ se conservan como bitácora, no como una descripción del estado actual.
 | Red | Netlink, TCP local y dos HTTP 200 desde el host a una VM aislada. El listener comodín usa la interfaz elegida |
 | Servidor estándar | [`make net-http-stdlib`](tests/evidence/http-stdlib-2026-12-16.txt) aparte de `make verify`. Dos GET correctos en `python3 -m http.server`, atendidos por dos hilos del mismo proceso con resolución local |
 | Configuración IPv4 | `make repro-ifconfig` modifica y lee la IPv4 y máscara. Enlaza la dirección nueva y rechaza la inicial. Los cambios reales de flags del enlace quedan fuera |
-| Última verificación | `make verify` pasó en el clon publicado de [ecbf0f1](https://github.com/Zemios/rinux/commit/ecbf0f1c493abba8f534678219ef2a41b002892d). [Extractos](tests/evidence/ifconfig-compat-2026-12-16.txt) |
+| Última verificación | [`make verify-full`](tests/evidence/verify-full-2026-12-16.txt) pasó en el clon de `6505778`. Catorce arranques TCG y ocho parches comprobados |
 | Persistencia en VM | [Ext2 de 4 KiB](tests/evidence/storage-2026-12-16.txt). Dos arranques independientes, misma imagen de disco entre ambos, lectura exacta y SHA estable en solo lectura |
 | Consola y herramientas | [Sesión interactiva](tests/evidence/shell-2026-12-16.txt) y [empaquetado determinista del initramfs](tests/evidence/initramfs-2026-12-16.txt) |
 | Concurrencia POSIX | [Tres casos adicionales](tests/evidence/threads-2026-12-16.txt) en Linux y Rinux: mutex, condición y timeout |

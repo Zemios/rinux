@@ -28,3 +28,25 @@ anfitrión. `exit` vuelve a PID 1 sin pánico; detén QEMU con Ctrl-A, X.
 mismo entorno por PTY, ejecutó `cd /tmp`, escribió y leyó un fichero,
 comprobó que procfs es legible y salió con código 0. No se afirma control
 de trabajos de terminal. BusyBox indica que aún está desactivado.
+
+## Verificación conjunta
+
+La [ejecución ampliada](../../tests/evidence/verify-full-2026-12-16.txt)
+pasó con catorce arranques en un clon publicado. El preflight detectó el
+entorno sin curl antes de compilar. Se volvió a comprobar la entrada
+`make shell` directamente en una terminal. No hay una release ni pruebas
+nuevas en KVM.
+
+## Siguiente rotación
+
+- **ABI.** Preparar una prueba LTP externa y fijada. Empezar por
+  [`epoll_wait01`](https://github.com/linux-test-project/ltp/blob/master/testcases/kernel/syscalls/epoll_wait/epoll_wait01.c),
+  una sonda de notificaciones sobre descriptores locales. Registrar por
+  separado resultado, omisión y bloqueo. No ejecutar toda la batería ni
+  copiar código de sus pruebas dentro del kernel.
+- **Disco.** Persistir archivos pequeños y multibloque, comprobar contenido
+  y tamaño después de reiniciar y validar que una segunda lectura de solo
+  lectura deja la misma huella. Solo discos efímeros.
+- **Red.** Verificar que la ruta conectada y el tráfico TCP local siguen la
+  dirección y máscara nuevas. Separar eso de los flags de enlace y de la
+  salida a Internet. Mantener el forwarding restringido a loopback.

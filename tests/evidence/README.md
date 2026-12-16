@@ -1,5 +1,18 @@
 # Evidencia de Rinux
 
+## Verificación ampliada del 16 de diciembre
+
+[`make verify-full`](verify-full-2026-12-16.txt) terminó con código 0
+desde un clon nuevo de [6505778](https://github.com/Zemios/rinux/commit/650577865d95a3e4f9a89a279d20cc7651097258).
+Incluye catorce arranques TCG, 42 casos de la comparación original, tres de
+sincronización POSIX, 22 tests del verificador, cinco del reloj y un
+initramfs repetible. Se verificaron también los ocho parches en una copia
+sin preparar y los ficheros coinciden con los del kernel compilado.
+
+Se reutilizaron dependencias y caché de Cargo. No se certifica un
+aprovisionamiento desde un host vacío. El disco ext2 era un archivo
+efímero del runner, no un dispositivo físico del anfitrión.
+
 ## Consola, empaquetado, almacenamiento y POSIX
 
 - [Consola](shell-2026-12-16.txt). Comandos enviados al prompt real en QEMU y salida sin pánico.

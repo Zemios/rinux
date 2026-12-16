@@ -1,37 +1,17 @@
-# Repro: /proc/self/exe devuelve el script en vez del intérprete (H-12)
+# H-12 · El intérprete de /init
 
-## Qué hace
+`make repro-exe` arranca un initramfs mínimo cuyo PID 1 es un script con
+shebang `#!/bin/sh`. La prueba monta procfs, lee **/proc/1/exe** y después
+**/proc/self/exe**. El primer enlace comprueba qué ELF ejecuta el intérprete
+del arranque. El segundo por sí solo podría describir el proceso auxiliar
+`readlink`, no a PID 1.
 
-Un `/init` que es un script (shebang `#!/bin/sh`) monta procfs y lee `/proc/self/exe`.
+En la base sin el [parche 0002](../../../patches/0002-proc-exe-interpreter.patch),
+el enlace registraba `/init`. Al lanzar otro applet BusyBox volvía a entrar
+en el mismo script. Esto explicaba el síntoma original de
+[H-08](../procfs-sleep/README.md).
 
-## Esperado (Linux)
-
-```
-exe=/bin/sh          (o la ruta real de busybox)
-EXE_OK
-```
-
-## Observado (base 8c3943b, 2026-12-03)
-
-```
-exe=/init
-EXE_BUG_PRESENTE
-```
-
-## Por qué importa
-
-BusyBox despacha sus applets con `execve("/proc/self/exe")`. Si esa ruta apunta al script, cada
-applet re-ejecuta `/init` y el arranque entra en un bucle de generaciones (es la causa raíz de
-H-08). Cualquier otro programa que se re-ejecute por `/proc/self/exe` falla igual.
-
-## Ejecución
-
-```bash
-make repro-procfs      # caso hermano (sleep + procfs)
-# o directamente con scripts/repro.sh una vez añadido el caso
-```
-
-## Arreglo
-
-Ver H-12 en `research/hallazgos-base-asterinas.md`: usar `ProgramToLoad::elf_path()` al construir
-el `ProcessVm`.
+En la prueba del 16 de diciembre, ambos enlaces resolvieron a
+`/bin/busybox`. Se aceptan las rutas del intérprete del initramfs, nunca
+`/init`. La ejecución debe completar los dos controles, sobrevivir y
+reportar `RINUX_PROBE_EXIT=0` sin pánico. El host detiene la VM después.

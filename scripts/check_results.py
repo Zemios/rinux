@@ -10,7 +10,9 @@ PROTOCOL = ("RINUX_PROBE_EXIT", "GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REP
 # Only protocol records are compared: QEMU also logs firmware and kernel messages.
 EXPECTED = {
     "procfs-sleep": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_SURVIVED"),
-    "proc-self-exe": ("REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_EXE_OK", "REPRO_SURVIVED"),
+    "proc-self-exe": (
+        "REPRO_START", "REPRO_MOUNT_RC=0", "REPRO_INIT_EXE_OK", "REPRO_EXE_OK", "REPRO_SURVIVED",
+    ),
     "ifconfig-addr": ("REPRO_START", "REPRO_IOCTL_RC=0", "REPRO_ADDRESS_OK", "REPRO_SURVIVED"),
     "netlink-newaddr": (
         "REPRO_START", "REPRO_DUPLICATE=EEXIST", "REPRO_ADD_RC=0",

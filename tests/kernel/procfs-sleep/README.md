@@ -1,50 +1,19 @@
-# Repro: procfs + nanosleep mata al llamante (H-08)
+# H-08 · Montar procfs y dormir
 
-## Qué hace
+`make repro-procfs` monta procfs desde el script de PID 1, espera 3 segundos
+y comprueba que el mismo arranque llega al final de la sonda. Se exige
+esta secuencia completa, sin duplicados ni pánico posterior.
 
-Un `/init` mínimo monta `procfs` en `/proc`, duerme 3 segundos e imprime `SURVIVED`.
-
-## Resultado esperado (Linux)
-
-```
-START
-MOUNT_RC=0
-SURVIVED
-```
-
-## Resultado observado (base fijada 8c3943b, 2026-12-03)
-
-```
-START
-MOUNT_RC=0
-START          <- el proceso murió durante el sleep; el kernel relanzó init
-START
-...
+```text
+REPRO_START
+REPRO_MOUNT_RC=0
+REPRO_SURVIVED
+RINUX_PROBE_EXIT=0
 ```
 
-## Controles que aíslan la causa
-
-| Caso | Resultado |
-|---|---|
-| `sleep` sin montar nada | sobrevive |
-| `mount -t tmpfs` + `sleep` | sobrevive |
-| `mount -t proc` + bucle de builtins (sin dormir) | sobrevive |
-| `mount -t proc` + `sleep` | **muere** |
-
-Por tanto no es el montaje en sí ni el `fork`: es la combinación **procfs montado + proceso
-bloqueado en un temporizador**.
-
-## Cómo ejecutarlo
-
-```bash
-make repro-procfs
-```
-
-Sale con código 0 si imprime `SURVIVED` (bug ausente) y 1 si el proceso muere (bug presente).
-
-## Hipótesis de trabajo (sin confirmar)
-
-La muerte ocurre en el camino de despertar/expirar el temporizador, no en el montaje. Candidatos:
-liberación de dentries de procfs por PID (`kernel/core/src/process/pid_table.rs`), o el camino de
-`ManagedTimeout` en `nanosleep.rs`. Requiere depuración con símbolos (GDB) sobre el proceso que
-muere; no se ha confirmado ninguna.
+El 3 de diciembre la base sin el parche 0002 repetía el arranque en vez
+de imprimir la marca final. La hipótesis inicial de un fallo del temporizador
+quedó descartada. BusyBox iniciaba de nuevo el script porque procfs devolvía
+el ejecutable equivocado. [La prueba de H-12](../proc-self-exe/README.md)
+inspecciona directamente el intérprete de PID 1. Para el contrato de
+estabilidad de 60 segundos de la imagen normal se usa `make stability`.

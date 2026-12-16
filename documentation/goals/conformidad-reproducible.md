@@ -39,3 +39,28 @@ Cumplidos los cinco criterios y la verificación adicional en QEMU TCG.
 La prueba de HTTP ya no atribuye la IP inicial a `ifconfig`.
 El [siguiente objetivo](../../PROJECT_STATE.md#próximo-hito) separa el fallo
 real del ioctl del camino netlink que sí se ha medido.
+
+## Continuación del 16 de diciembre · dirección y máscara IPv4 desde ifconfig
+
+Sobre `cca36a0`, `make repro-ifconfig` volvió a terminar con código no nulo
+en QEMU TCG. La interfaz ya tenía `10.0.2.15/24`. BusyBox intentó poner
+`10.0.2.17/24` y recibió `SIOCSIFADDR: Inappropriate ioctl for device`.
+
+**Resultado exigido.** Configurar la IPv4 de una interfaz ya provisionada,
+sin caer en netlink para hacer el cambio. Comprobar dirección y máscara
+por separado y cambiar ambas con BusyBox. Leer de vuelta `10.0.2.17/24`
+por ioctl y netlink. Una orden `up` sobre una interfaz ya levantada puede
+ser idempotente; un cambio de flags no implementado debe dar un error
+explícito, nunca simular una bajada.
+
+- Usar las operaciones y estructuras definidas por las [cabeceras Linux](https://github.com/torvalds/linux/blob/master/include/uapi/linux/sockios.h),
+  no su implementación.
+- Exigir `CAP_NET_ADMIN`. Probar que una petición sin esa capacidad, otra que
+  señala una interfaz inexistente y una máscara no representable no alteran
+  la interfaz. Toda comprobación que cambia la red ocurre en una VM local.
+- Incorporar el caso a `make verify` solo tras pasar, manteniendo verdes
+  los 42 casos de conformidad, estabilidad, glibc, netlink y HTTP.
+- Documentar el límite de un CIDR por interfaz, flags inmutables y las rutas
+  que no se han probado. La evidencia no acredita paridad Linux ni hardware.
+
+La referencia de comportamiento es [netdevice(7)](https://man7.org/linux/man-pages/man7/netdevice.7.html).

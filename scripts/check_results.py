@@ -36,13 +36,14 @@ EXPECTED = {
     "storage-write": (
         "DISK_WRITE_START", "DISK_MOUNTED_RW",
         *(f"DISK_STORED={size}" for size in STORAGE_SIZES),
+        "DISK_SHRUNK=49149", "DISK_EXTENDED=65553",
         "DISK_WRITE_SYNCED", "DISK_WRITE_UNMOUNTED",
     ),
     "storage-read": (
         "DISK_READ_START", "DISK_MOUNTED_RO", "DISK_WRITE_REFUSED",
         "DISK_READ_EXACT",
         *(f"DISK_VERIFIED={size}" for size in STORAGE_SIZES),
-        "DISK_READ_UNMOUNTED",
+        "DISK_ZERO_FILL_OK", "DISK_READ_UNMOUNTED",
     ),
     "net-http-stdlib": ("NET_STDLIB_START", "NET_SERVER_UP", "NET_SERVED=2", "NET_STDLIB_STOPPED"),
     "net-http": (

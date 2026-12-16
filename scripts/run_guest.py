@@ -145,15 +145,20 @@ def storage_fixtures(root, suite):
 
     # Offset 49152 starts the first indirect block with a 4 KiB block size.
     data = hashlib.shake_256(b"rinux-ext2-multipart").digest(STORAGE_SIZES[-1])
+    # A nonzero source makes both the in-block tail and the later hole observable.
+    resize_size, resize_cut = 65553, 49149
+    source = b"\xa7" * resize_size
     patch = b"Rinux-ext2"
     if suite == "storage-write":
         (root / "prefix").write_bytes(data[:4093])
         (root / "middle").write_bytes(data[4093:49149])
         (root / "tail").write_bytes(data[49149:])
         (root / "patch").write_bytes(patch)
+        (root / "resize-source").write_bytes(source)
     else:
         expected = data[:49149] + patch + data[49149 + len(patch):]
         (root / "expected-multipart").write_bytes(expected)
+        (root / "expected-resize").write_bytes(source[:resize_cut] + bytes(resize_size - resize_cut))
 
 
 def prepare(suite, work, report, probe):
@@ -171,7 +176,7 @@ def prepare(suite, work, report, probe):
     if suite in STORAGE_CASES:
         (root / "mnt").mkdir()
         storage_fixtures(root, suite)
-        for applet in ("chmod", "cmp", "dd", "ls", "mv", "stat", "sync", "umount"):
+        for applet in ("chmod", "cmp", "dd", "ls", "mv", "stat", "sync", "truncate", "umount"):
             (root / "bin" / applet).symlink_to("busybox")
     if suite == "ifconfig-addr":
         target = root / "ifconfig-probe"

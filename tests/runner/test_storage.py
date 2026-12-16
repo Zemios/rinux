@@ -35,6 +35,23 @@ class StorageTests(unittest.TestCase):
             self.assertFalse((src / "expected-multipart").exists())
             self.assertFalse((dst / "patch").exists())
 
+    def test_resize_oracle_clears_the_whole_discarded_range(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp) / "write", Path(tmp) / "read"
+            src.mkdir()
+            dst.mkdir()
+            storage_fixtures(src, "storage-write")
+            storage_fixtures(dst, "storage-read")
+            initial = (src / "resize-source").read_bytes()
+            expected = (dst / "expected-resize").read_bytes()
+            self.assertEqual(len(expected), len(initial))
+            self.assertEqual(len(expected), 65553)
+            self.assertEqual(expected[:49149], initial[:49149])
+            self.assertNotIn(0, initial[49149:])
+            self.assertEqual(expected[49149:], bytes(16404))
+            self.assertFalse((src / "expected-resize").exists())
+            self.assertFalse((dst / "resize-source").exists())
+
     def test_reject_legacy_or_wrong_size_even_with_clean_exit(self):
         for suite, marker in [("storage-write", "DISK_STORED"), ("storage-read", "DISK_VERIFIED")]:
             records = EXPECTED[suite]

@@ -29,6 +29,19 @@ dd if=/patch of="$file" bs=1 seek=49149 conv=notrunc
 chmod 640 "$file"
 test "$(stat -c '%s %a' "$file")" = '65553 640'
 echo DISK_STORED=65553
+
+# Keep the boundary three bytes before the first indirectly addressed block.
+# Check the intermediate length so a pair of successful no-ops cannot pass.
+file=/mnt/resized
+cat /resize-source > "$file"
+test "$(stat -c %s "$file")" = 65553
+cmp /resize-source "$file"
+truncate -c -s 49149 "$file"
+test "$(stat -c %s "$file")" = 49149
+echo DISK_SHRUNK=49149
+truncate -c -s 65553 "$file"
+test "$(stat -c %s "$file")" = 65553
+echo DISK_EXTENDED=65553
 sync
 echo DISK_WRITE_SYNCED
 umount /mnt

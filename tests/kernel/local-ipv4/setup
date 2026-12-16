@@ -1,0 +1,24 @@
+#!/bin/sh
+# Shared setup for two independent VM checks; never run it on the host.
+prepare_ipv4() {
+    mount -t proc proc /proc
+    mount -t devtmpfs devtmpfs /dev
+    mount -t sysfs sysfs /sys
+    mount -t tmpfs tmpfs /tmp
+}
+
+read_initial_ipv4() {
+    timeout 6 ip -4 addr show eth0 > /tmp/address
+    grep -Fq 'inet 10.0.2.15/24 ' /tmp/address
+}
+
+change_ipv4() {
+    timeout 6 ifconfig eth0 10.0.2.17 netmask 255.255.255.192 up
+    timeout 6 ip -4 addr show eth0 > /tmp/address
+    cat /tmp/address
+    grep -Fq 'inet 10.0.2.17/26 ' /tmp/address
+    if grep -Fq 'inet 10.0.2.15/24 ' /tmp/address; then
+        echo "Old IPv4 address still present" >&2
+        return 1
+    fi
+}

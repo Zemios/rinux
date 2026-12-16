@@ -1,0 +1,65 @@
+# 2026-12-16 · Rinux · QEMU 10.0.13 TCG · q35 · 1 vCPU · 2 GiB · OVMF
+# Extractos reales. Se omiten ANSI, rutas del host y trazas ajenas al resultado.
+# Caso de uso: BusyBox 1.37.0 y sonda C estática. Toda modificación de IPv4 ocurre en la VM.
+
+# Fallo inicial · cinco parches, make repro-ifconfig
+kernel.elf sha256 0b0577b98847c652b523e34d509a629cd54b21723b4624ad10c2f746054a8ba8
+REPRO_START
+ifconfig: SIOCSIFADDR: Inappropriate ioctl for device
+REPRO_IOCTL_RC=1
+RINUX_PROBE_EXIT=1
+
+# Tras el parche 0006 · cambia la IP y se lee, pero bind todavía consulta el estado de arranque
+kernel.elf sha256 7eb40358c108625cdba86258a556bd52d1ac74b3f3ace7b5f4f264a0f158bfbe
+REPRO_IOCTL_RC=0
+REPRO_IOCTL_READBACK_OK
+ifconfig probe: previous address remained bindable (errno=0)
+RINUX_PROBE_EXIT=1
+
+# Con 0006 y 0007 · clon limpio de ecbf0f1c493abba8f534678219ef2a41b002892d
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=900 RINUX_HTTP_PORT=18011 make verify
+# Puede reutilizar herramientas y la caché local de Cargo.
+kernel.elf sha256 7c34721ec974de527d76c32dcb25baa4cfd7214979e024e873c8c1f1abdf4909
+rinux.iso (boot y stability) sha256 a6b4376705afd2baec5c154d8e36cb119a4db2083cd74cebbbe61cfe75ad8423
+ifconfig-probe sha256 1108c9494a5e50818da3acb98c693347cece1b41472b44295f95e1ecda9ae0a8
+ifconfig initramfs.cpio.gz sha256 cd30b1d157ea9f43ebcb5ec2122c76dcf3ef626e856479b12b5c5a2027b20554
+REPRO_START
+REPRO_INITIAL_IP_OK
+REPRO_ADDR_PRESERVES_MASK
+REPRO_MASK_PRESERVES_ADDR
+REPRO_FLAGS_HONEST
+REPRO_INVALID_REJECTED
+REPRO_CAPABILITY_OK
+REPRO_NO_MUTATION_ON_ERROR
+REPRO_IOCTL_RC=0
+REPRO_IOCTL_READBACK_OK
+REPRO_BIND_NEW_ADDR_OK
+inet 10.0.2.17/24 brd 10.0.2.255 scope global eth0
+REPRO_ADDRESS_OK
+REPRO_SURVIVED
+RINUX_PROBE_EXIT=0
+
+# Suite integrada · resultado del host
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+PASS: Rinux boot (tcg)
+PASS: Rinux stability (tcg)
+CI: PASS (doctor, base, clock, build, boot, stability)
+Ran 20 tests in 0.296s
+RESULT pass=42 fail=0 skip=0
+PASS: Linux reference (42 cases)
+PASS: Rinux conformance (tcg)
+PASS: Rinux procfs-sleep (tcg)
+PASS: Rinux proc-self-exe (tcg)
+PASS: Rinux dynamic-glibc (tcg)
+PASS: Rinux netlink-newaddr (tcg)
+PASS: Rinux ifconfig-addr (tcg)
+HTTP 1: 200 HTTP_BODY_OK
+HTTP 2: 200 HTTP_BODY_OK
+PASS: Rinux net-http (tcg)
+PASS: Rinux guest suite
+
+# QEMU adicional con el servidor estándar de CPython
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=900 RINUX_HTTP_PORT=18012 make net-http-stdlib
+HTTP 1: 200 HTTP_BODY_OK
+HTTP 2: 200 HTTP_BODY_OK
+PASS: Rinux net-http-stdlib (tcg)

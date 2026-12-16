@@ -8,26 +8,25 @@ the parts of the Linux ecosystem that are already solved and spending the effort
 engineering can actually make a difference: memory safety, fault isolation, observability,
 atomic updates and long-term maintainability.
 
-> **Status: early, but real.** Rinux boots in QEMU, hands control to an initramfs, and runs a
-> BusyBox shell. Everything below is verified by executing it, not by reading a roadmap.
+> **Status: early, but real.** On x86-64, the same static test binary passed
+> 42 cases on a Linux host and on Rinux in QEMU. The guest also ran Git and
+> Python with glibc. CPython's stock HTTP server answered two requests from
+> the host. [Evidence and limits](tests/evidence/README.md).
 
 ---
 
 ## Status at a glance
 
-| | |
+| Area | Measured on 2026-12-16 unless noted |
 |---|---|
-| Phase | 1 — reproducible base |
-| Boot | ✅ verified in QEMU (KVM, UEFI/OVMF), 3/3 consecutive runs |
-| Kernel base | [Asterinas](https://github.com/asterinas/asterinas) (MPL-2.0), vendored by commit |
-| Architecture | *framekernel*: `unsafe` confined to a single layer (`ostd`), everything above is safe Rust |
-| Linux ABI | inherited from the base: 245 syscalls on x86-64, ELF loader, signals, futex, `/proc` |
-| Drivers | virtio (block, net, console, input, vsock), NVMe, PCIe — all in Rust |
-| Test harness | own QEMU boot harness with a real pass/fail marker (no manual eyeballing) |
-| Userspace | BusyBox ash on a custom initramfs (static) |
-| Persistent storage, networking, LTP | **not yet validated** |
-
-If a feature is not listed as verified, assume it is not.
+| Boot | QEMU TCG, UEFI/OVMF, 1 vCPU and 2 GiB. Four mounts and 12 ordered PID 1 heartbeats over 60 guest seconds |
+| Kernel | [Asterinas](https://github.com/asterinas/asterinas) `8c3943b` and Linux vDSO `8af5717`, [pinned with eight local patches](kernel/base.lock) |
+| ABI | [42 cases](tests/conformance/cases.txt), including 20 direct x86-64 syscall tests, with no failures or skips in either run. Not a syscall coverage percentage |
+| Userspace | Static BusyBox and dynamic GNU true, echo and dash. Git and CPython [round-trip a JSON object](tests/evidence/git-python-2026-12-16.txt) in a real local repository |
+| Network | One modern virtio-net device. Netlink duplicate and new IPv4 address, TCP loopback and two HTTP 200s each from a socket probe and the unmodified CPython HTTP server |
+| IPv4 configuration | BusyBox changes an existing IPv4 address and netmask. The guest binds to the new address. Bringing a link up or down is not implemented |
+| Storage | [Tested ext2](tests/evidence/storage-2026-12-16.txt) on a disposable virtio disk, write and read back after a second boot |
+| Not established | Physical hardware, journal or crash recovery, full Linux compatibility, LTP, gVisor, multi-interface binding or Internet access |
 
 ---
 
@@ -104,30 +103,52 @@ Choices and why (all of them came from failed attempts, documented in
 
 ## Quick start
 
-Requirements: Linux x86-64 (WSL2 works), KVM access, ~10 GB of disk, internet for the first setup.
+Use a Debian or Ubuntu x86-64 Linux host. KVM is optional. Allow about 20 GiB
+for a clean toolchain and build. Review `scripts/setup.sh` first. It installs
+system packages via sudo, installs Rust and prepares two external checkouts
+(defaults `~/asterinas` and `~/linux_vdso`). Use fresh locations, not worktrees
+with local changes.
 
 ```bash
-git clone https://github.com/Zemios/rinux.git
+git clone --branch feat/conformidad-reproducible https://github.com/Zemios/rinux.git
 cd rinux
-make setup     # installs toolchain, QEMU, OVMF, clones the base, builds cargo-osdk
-make doctor    # verifies the environment and fails loudly if something is missing
-make build     # builds the kernel + initramfs + bootable ISO
-make boot      # boots in QEMU and requires RINUX_BOOT_COMPLETE on the serial console
+make setup
+make verify
 ```
 
-`make boot` does not open a window and does not ask you to look at a screenshot: it captures the
-serial log, waits for the marker, and exits with `RESULTADO: PASS` or `FAIL`. That is the project's
-definition of "it boots".
+`make verify` runs the environment, pin, clock, build, boot and stability checks
+in `make ci`, then the runner tests and seven QEMU probes in `make verify-guest`.
+It stops on failure. On a slow software emulator, use
+`RINUX_ACCEL=tcg RINUX_TIMEOUT=900 make verify`. The HTTP check forwards only
+`127.0.0.1:18000` to the guest. Change the host port with `RINUX_HTTP_PORT`.
 
-> **Note:** the base kernel must live in a path that does **not** contain `src/` (see
-> *Known issues*). `make setup` handles this automatically.
+For the [full set of project checks](documentation/goals/evolucion-rinux.md),
+run [`make verify-full`](tests/evidence/verify-full-2026-12-16.txt). This adds the [interactive shell smoke](tests/evidence/shell-2026-12-16.txt),
+a [virtual disk round-trip](tests/evidence/storage-2026-12-16.txt), the
+[POSIX threads comparison](tests/evidence/threads-2026-12-16.txt) and
+CPython's standard server. `make shell` opens the real serial console in a local
+terminal. Exit QEMU with Ctrl-A, then X.
+
+For an additional VM using CPython's stock threaded HTTP server, run
+`make net-http-stdlib` after the build. Its name resolution is local only.
+The [server probe](tests/kernel/net-http-stdlib/README.md) is separate from
+the small socket test in `make verify`.
+
+To run the Linux reference and check the runner without building a kernel,
+use `make verify-host` on Linux x86-64 with Python 3, GCC, static libc and curl.
+It explicitly **skips Rinux**. For individual steps, `make build` creates the
+kernel and initramfs, `make image` produces the ISO, `make boot` checks the boot
+marker and `make stability` checks the longer PID 1 contract on that image.
+`make state` lists local traces. See the [reproduction notes](tests/evidence/README.md)
+for tool versions, logs and the `make repro-ifconfig` regression.
 
 ---
 
 ## Repository layout
 
 ```
-kernel/          our side of the kernel (safe Rust) — empty until phase 2, see its README
+kernel/          dependency lock and local patch policy
+patches/         eight ordered changes applied to the external checkout
 boot/            GRUB config, initramfs, boot path
 scripts/         setup, doctor, build, run, ISO, unsafe audit, QEMU boot harness
 documentation/   ADRs, incident log, design notes
@@ -166,8 +187,8 @@ We publish what we can prove, tier by tier:
 | Level | What it means | Status |
 |---|---|---|
 | **L0** | Static binaries (`musl`/`busybox`), basic syscalls | partial — BusyBox ash runs |
-| **L1** | Dynamic linking against glibc | not tested |
-| **L2** | Real threads, futex, signals, `clone` | not tested |
+| **L1** | Dynamic linking against glibc | five executable smoke tests passed |
+| **L2** | Threads, futex, signals, `clone` | signal and process cases, mutex, condition and monotonic timeout tested. Not complete thread support |
 | **L3** | A browser (namespaces, seccomp, io_uring, DRM) | out of scope for now |
 | **L4** | Containers (cgroups v2, overlayfs, netlink) | out of scope for now |
 
@@ -179,10 +200,10 @@ The detailed, evidence-backed table is in [`COMPATIBILITY.md`](COMPATIBILITY.md)
 
 | Phase | Goal | Status |
 |---|---|---|
-| 0 | Research, environment, architecture decision | ✅ done |
-| 1 | Reproducible base: build + verified boot | ✅ done (3/3 PASS) |
+| 0 | Research, environment, architecture decision | Owner ratification and compatibility policy pending |
+| 1 | Reproducible base: build + verified boot | KVM history and a new TCG verification. Performance baseline pending |
 | 2 | Vendor the base, own the patch set, stable init | in progress |
-| 3 | Measured Linux conformance (LTP, gVisor, differential tests) | next |
+| 3 | Measured Linux conformance (LTP, gVisor, differential tests) | 42 differential cases. LTP and gVisor pending |
 | 4 | Minimal usable system: own init, services, atomic updates, rollback | planned |
 | 5 | Desktop and physical hardware | long-term |
 
@@ -207,19 +228,28 @@ Architecture is decided in dated, immutable records — not in chat threads:
 
 ## Known issues
 
-- **rseq (syscall 334) is unimplemented** in the base — glibc-based binaries log a warning.
-- **/proc and /sys are not mounted yet** by the init; /dev (devtmpfs) is.
-- **Hardware support is virtual-only today.** Do not expect Rinux on your laptop.
+- `rseq` (syscall 334) is unimplemented. The glibc smoke tests tolerate this.
+- IPv4 configuration currently replaces one existing CIDR per interface.
+  Adding and removing addresses and changing link flags remain out of scope.
+- Wildcard binding is verified on one preferred interface, not every interface.
+  The standard server test uses file-based name resolution, not external DNS.
+- All new runs used virtual hardware. No bare-metal validation is implied.
 
-### Fixed by our patch set
+### Local patch set
 
-Two real bugs in the base kernel were found and fixed here, each with a reproduction that fails
-without the patch:
+| Patch | Scope |
+|---|---|
+| [0001](patches/0001-component-path.patch) | Resolve component names even when a checkout path includes `src/` |
+| [0002](patches/0002-proc-exe-interpreter.patch) | Report the script interpreter in procfs, avoiding a BusyBox re-exec loop |
+| [0003](patches/0003-netlink-newaddr-ack.patch) | Return a netlink response on duplicate and new IPv4 addresses |
+| [0004](patches/0004-wildcard-bind.patch) | Accept inbound TCP on the selected interface for `0.0.0.0` |
+| [0005](patches/0005-tsc-coeff-window.patch) | Bound the TSC conversion window to its multiplication budget; this does not calibrate the clock |
+| [0006](patches/0006-ifconfig-ipv4-ioctls.patch) | Configure an existing IPv4 CIDR via ioctl with CAP_NET_ADMIN |
+| [0007](patches/0007-bind-current-ipv4.patch) | Check the current IPv4 address when binding a socket |
+| [0008](patches/0008-ext2-preserve-readonly-atime.patch) | Do not dirty ext2 access times while reading a read-only filesystem |
 
-| Bug | Symptom | Patch |
-|---|---|---|
-| /proc/pid/exe reported the script, not the interpreter | BusyBox re-executed /init in a loop; any program re-execing itself via /proc/self/exe broke | patches/0002-proc-exe-interpreter.patch |
-| Component path parsing split on the first src/ | Every component lookup failed with NotIncludeAllComponent when the checkout path contained src/ | patches/0001-component-path.patch |
+[Upstream status](documentation/upstream/README.md) is tracked separately.
+A local fix or an open pull request does not imply an upstream merge.
 
 ## License
 

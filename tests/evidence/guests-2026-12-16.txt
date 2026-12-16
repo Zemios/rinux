@@ -1,0 +1,105 @@
+# 2026-12-16 · Rinux 56d0fba · make verify en clon limpio
+# QEMU 10.0.13 TCG · q35 · 1 vCPU · 2 GiB · OVMF
+# Extractos reales. Se omiten ANSI, rutas del host y trazas ajenas al protocolo.
+kernel.elf sha256 0b0577b98847c652b523e34d509a629cd54b21723b4624ad10c2f746054a8ba8
+rinux.iso (boot y stability) sha256 8a3ddb8605b886775da493bd4d3ffd80e97c0f20ba86e7f8b79a2838bcb5224a
+
+# boot
+RINUX_BOOT_COMPLETE
+RINUX_MODE=stability
+PASS: Rinux boot (tcg)
+
+# stability
+RINUX_BOOT_COMPLETE
+RINUX_MODE=stability
+MOUNT proc -> /proc: OK
+MOUNT sysfs -> /sys: OK
+MOUNT devtmpfs -> /dev: OK
+MOUNT tmpfs -> /tmp: OK
+RINUX_MOUNTS_DONE
+RINUX_ALIVE 1
+RINUX_ALIVE 2
+RINUX_ALIVE 3
+RINUX_ALIVE 4
+RINUX_ALIVE 5
+RINUX_ALIVE 6
+RINUX_ALIVE 7
+RINUX_ALIVE 8
+RINUX_ALIVE 9
+RINUX_ALIVE 10
+RINUX_ALIVE 11
+RINUX_ALIVE 12
+RINUX_STABLE_60S
+PASS: Rinux stability (tcg)
+
+# procfs-sleep
+initramfs.cpio.gz sha256 c951e27894b9ac1840fcaa58975ffd2ab094c894b2b1c238b7876bfceff33528
+REPRO_START
+REPRO_MOUNT_RC=0
+REPRO_SURVIVED
+RINUX_PROBE_EXIT=0
+PASS: Rinux procfs-sleep (tcg)
+
+# dynamic-glibc
+initramfs.cpio.gz sha256 4f0dde875d9e305558ec4c0d9341b9506428d7226e43288b95476b6eedfdb8c0
+DYN_START
+DYN_TRUE_OK
+DYN_ECHO_OK
+DYN_DASH_OK
+git version 2.47.3
+DYN_GIT_OK
+DYN_PYTHON_OK
+DYN_END
+RINUX_PROBE_EXIT=0
+PASS: Rinux dynamic-glibc (tcg)
+
+# netlink-newaddr
+initramfs.cpio.gz sha256 79aa7508481761df19494a36dc27ef6a86b252278a68bbd7b2f4591acd32f874
+REPRO_START
+ip: RTNETLINK answers: File exists
+ip_add_rc=2
+REPRO_DUPLICATE=EEXIST
+REPRO_ADD_RC=0
+REPRO_SHOW_RC=0
+inet 10.0.2.16/24 brd 10.0.2.255 scope global eth0
+REPRO_ADDRESS_OK
+REPRO_SURVIVED
+RINUX_PROBE_EXIT=0
+PASS: Rinux netlink-newaddr (tcg)
+
+# net-http
+initramfs.cpio.gz sha256 66d0b1881ebe1a78e08dd2d176495824378e11e71837f32be67db5496d639cce
+NET_START
+inet 10.0.2.15/24 brd 10.0.2.255 scope global eth0
+NET_ADDRESS_OK
+NET_LOOPBACK_OK
+NET_SERVER_UP
+NET_SERVED=2
+NET_END
+RINUX_PROBE_EXIT=0
+HTTP 1: 200 HTTP_BODY_OK
+HTTP 2: 200 HTTP_BODY_OK
+PASS: Rinux net-http (tcg)
+
+# proc-self-exe en 56d0fba
+REPRO_START
+REPRO_MOUNT_RC=0
+exe=/bin/busybox
+REPRO_EXE_OK
+REPRO_SURVIVED
+RINUX_PROBE_EXIT=0
+CI: PASS (doctor, base, clock, build, boot, stability)
+PASS: Rinux proc-self-exe (tcg)
+PASS: Rinux guest suite
+
+# Repetición con control directo de PID 1 · d4a1afc · make repro-exe
+initramfs.cpio.gz sha256 dd4e8690d8427ee8414284631e40431e20936de0c8d6158ac7c8b8696ff2d53f
+REPRO_START
+REPRO_MOUNT_RC=0
+init_exe=/bin/busybox
+REPRO_INIT_EXE_OK
+exe=/bin/busybox
+REPRO_EXE_OK
+REPRO_SURVIVED
+RINUX_PROBE_EXIT=0
+PASS: Rinux proc-self-exe (tcg)

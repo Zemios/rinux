@@ -1,0 +1,90 @@
+#!/bin/sh
+# Only attached to the temporary file created by the host storage runner.
+set -eu
+echo DISK_WRITE_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+test -b /dev/vda
+mount -t ext2 -o rw /dev/vda /mnt
+echo DISK_MOUNTED_RW
+test ! -e /mnt/record
+printf 'Rinux ext2 persistence fixture\n' > /mnt/record.tmp
+mv /mnt/record.tmp /mnt/record
+for sample in /samples/*; do
+    size=${sample##*/}
+    file=/mnt/sample-$size
+    cat "$sample" > "$file"
+    test "$(stat -c %s "$file")" = "$size"
+    echo "DISK_STORED=$size"
+done
+
+# Reopen twice for append. Then overwrite across the 12th block boundary
+# without losing the tail or changing the final length.
+file=/mnt/multipart
+cat /prefix > "$file"
+cat /middle >> "$file"
+cat /tail >> "$file"
+test "$(stat -c %s "$file")" = 65553
+dd if=/patch of="$file" bs=1 seek=49149 conv=notrunc
+chmod 640 "$file"
+test "$(stat -c '%s %a' "$file")" = '65553 640'
+echo DISK_STORED=65553
+
+# Keep the boundary three bytes before the first indirectly addressed block.
+# Check the intermediate length so a pair of successful no-ops cannot pass.
+file=/mnt/resized
+cat /resize-source > "$file"
+test "$(stat -c %s "$file")" = 65553
+cmp /resize-source "$file"
+truncate -c -s 49149 "$file"
+test "$(stat -c %s "$file")" = 49149
+echo DISK_SHRUNK=49149
+truncate -c -s 65553 "$file"
+test "$(stat -c %s "$file")" = 65553
+echo DISK_EXTENDED=65553
+
+# Keep the source inode live across the move so a copy and unlink cannot
+# pass by recycling its number. The second VM checks the stored result.
+mkdir /mnt/inbox /mnt/archive
+src=/mnt/inbox/payload
+dst=/mnt/archive/payload
+cat /samples/4097 > "$src"
+chmod 604 "$src"
+inode=$(stat -c %i "$src")
+test "$inode" -gt 0
+exec 3< "$src"
+mv "$src" "$dst"
+test ! -e "$src"
+test ! -L "$src"
+test "$(stat -c '%i %s %a' "$dst")" = "$inode 4097 604"
+cmp /samples/4097 - <&3
+exec 3<&-
+echo DISK_MOVE_SAME_INODE
+
+# The old destination remains readable through its open descriptor;
+# opening the same name again must instead reach the source inode.
+src=/mnt/inbox/replacement
+dst=/mnt/archive/replacement
+cat /samples/4097 > "$src"
+chmod 640 "$src"
+cat /samples/4095 > "$dst"
+chmod 600 "$dst"
+inode=$(stat -c %i "$src")
+old_inode=$(stat -c %i "$dst")
+test "$inode" -gt 0
+test "$old_inode" -gt 0
+test "$inode" != "$old_inode"
+exec 3< "$dst"
+mv "$src" "$dst"
+test ! -e "$src"
+test ! -L "$src"
+test "$(stat -c '%i %s %a' "$dst")" = "$inode 4097 640"
+cmp /samples/4097 "$dst"
+echo DISK_REPLACE_NAME_OK
+cmp /samples/4095 - <&3
+exec 3<&-
+echo DISK_REPLACE_OLD_FD_OK
+sync
+echo DISK_WRITE_SYNCED
+umount /mnt
+echo DISK_WRITE_UNMOUNTED

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Use a different address and a temporary different prefix inside this VM only.
+set -eu
+echo REPRO_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+timeout 15 /ifconfig-probe configure
+rc=0
+timeout 5 ifconfig eth0 10.0.2.17 netmask 255.255.255.0 up || rc=$?
+echo "REPRO_IOCTL_RC=$rc"
+[ "$rc" = 0 ]
+timeout 5 /ifconfig-probe readback
+timeout 5 ip addr show eth0 > /tmp/addr
+cat /tmp/addr
+grep -Fq 'inet 10.0.2.17/24 ' /tmp/addr
+echo REPRO_ADDRESS_OK
+echo REPRO_SURVIVED

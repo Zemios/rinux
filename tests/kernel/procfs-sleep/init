@@ -1,10 +1,8 @@
 #!/bin/sh
-# Reproductor mínimo de H-08: montar procfs y dormir.
-# Antes del parche 0002: el proceso moría y /init se re-ejecutaba en bucle.
-# Después: imprime REPRO_SURVIVED una sola vez.
-
+# A failing mount or sleep is a failed regression, even if PID 1 survives.
+set -eu
 echo REPRO_START
 mount -t proc proc /proc
-echo REPRO_MOUNT_RC=$?
+echo REPRO_MOUNT_RC=0
 sleep 3
 echo REPRO_SURVIVED

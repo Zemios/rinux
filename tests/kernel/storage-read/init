@@ -1,0 +1,59 @@
+#!/bin/sh
+# Start with a new initramfs and the previous machine's now read-only disk.
+set -eu
+echo DISK_READ_START
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs tmpfs /tmp
+test -b /dev/vda
+mount -t ext2 -o ro /dev/vda /mnt
+echo DISK_MOUNTED_RO
+ls /mnt > /tmp/dir
+grep -qx record /tmp/dir
+if ( printf '%s\n' unexpected > /mnt/not-written ) 2> /tmp/readonly; then
+    echo "Unexpected write to a read-only mount" >&2
+    exit 1
+fi
+grep -Fq 'Read-only file system' /tmp/readonly
+echo DISK_WRITE_REFUSED
+printf 'Rinux ext2 persistence fixture\n' > /tmp/expected
+cmp /tmp/expected /mnt/record
+test ! -e /mnt/record.tmp
+echo DISK_READ_EXACT
+for sample in /samples/*; do
+    size=${sample##*/}
+    file=/mnt/sample-$size
+    test -f "$file"
+    test "$(stat -c %s "$file")" = "$size"
+    cmp "$sample" "$file"
+    echo "DISK_VERIFIED=$size"
+done
+test -f /mnt/multipart
+test "$(stat -c '%s %a' /mnt/multipart)" = '65553 640'
+cmp /expected-multipart /mnt/multipart
+echo DISK_VERIFIED=65553
+test -f /mnt/resized
+test "$(stat -c %s /mnt/resized)" = 65553
+cmp /expected-resize /mnt/resized
+echo DISK_ZERO_FILL_OK
+
+test -d /mnt/inbox
+test ! -e /mnt/inbox/payload
+test ! -L /mnt/inbox/payload
+dst=/mnt/archive/payload
+test -f "$dst"
+test ! -L "$dst"
+test "$(stat -c '%s %a' "$dst")" = '4097 604'
+cmp /samples/4097 "$dst"
+echo DISK_MOVE_PERSISTED
+
+test ! -e /mnt/inbox/replacement
+test ! -L /mnt/inbox/replacement
+dst=/mnt/archive/replacement
+test -f "$dst"
+test ! -L "$dst"
+test "$(stat -c '%s %a' "$dst")" = '4097 640'
+cmp /samples/4097 "$dst"
+echo DISK_REPLACE_PERSISTED
+umount /mnt
+echo DISK_READ_UNMOUNTED

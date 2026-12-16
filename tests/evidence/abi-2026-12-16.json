@@ -1,0 +1,56 @@
+{
+  "direct_abi_cases_in_probe": {
+    "0": "read",
+    "1": "write",
+    "3": "close",
+    "5": "fstat",
+    "7": "poll",
+    "8": "lseek",
+    "17": "pread64",
+    "18": "pwrite64",
+    "32": "dup",
+    "33": "dup2",
+    "72": "fcntl",
+    "77": "ftruncate",
+    "79": "getcwd",
+    "80": "chdir",
+    "82": "rename",
+    "83": "mkdir",
+    "84": "rmdir",
+    "87": "unlink",
+    "257": "openat",
+    "293": "pipe2"
+  },
+  "linux_and_rinux_cases_passed": 42,
+  "other_dispatches_in_probe_not_direct_tests": {
+    "9": "mmap",
+    "11": "munmap",
+    "13": "rt_sigaction",
+    "14": "rt_sigprocmask",
+    "15": "rt_sigreturn",
+    "21": "access",
+    "39": "getpid",
+    "56": "clone",
+    "61": "wait4",
+    "89": "readlink",
+    "110": "getppid",
+    "186": "gettid",
+    "230": "clock_nanosleep",
+    "231": "exit_group",
+    "234": "tgkill",
+    "262": "fstatat",
+    "273": "set_robust_list",
+    "318": "getrandom"
+  },
+  "sha256": {
+    "conformance": "7fe346f813c7726e27e8f52be39a7c9c42bd036b9d2812cc4d9b0fb726c70f9c",
+    "initramfs.cpio.gz": "78d6d244e7ac89805116b2daabe57c5229450429c6042386336f63fdab416e4c",
+    "kernel.elf": "0b0577b98847c652b523e34d509a629cd54b21723b4624ad10c2f746054a8ba8",
+    "linux.log": "050cd233aaa3ca209abb5585db74ca12e460d7d919c9c8c28200dd75a30eff29",
+    "rinux.iso": "ca738cfa8e2a26b899f82f3482b59ad4b11cb978d697d8b2a89b103a0a003a88",
+    "serial.log": "537d87abdbe4af109d4461aa9851f20e3dfdc170cb0fd7e25793cc097d16f229"
+  },
+  "unimplemented_warnings_whole_guest": [
+    334
+  ]
+}

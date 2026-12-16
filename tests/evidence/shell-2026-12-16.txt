@@ -1,0 +1,28 @@
+# Rinux · consola · 2026-12-16
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=180 make shell-smoke
+# QEMU 10.0.13, q35, un vCPU, 2 GiB, OVMF
+# Extracto de la consola tras escribir comandos reales en un PTY. Sin ANSI.
+
+RINUX_GRUB_START
+RINUX_BOOT_COMPLETE
+RINUX_MODE=shell
+MOUNT proc -> /proc: OK
+MOUNT sysfs -> /sys: OK
+MOUNT devtmpfs -> /dev: OK
+MOUNT tmpfs -> /tmp: OK
+RINUX_MOUNTS_DONE
+RINUX_SHELL_READY
+/bin/sh: can't access tty; job control turned off
+rinux# cd /tmp && printf 'RINUX_%s=%s\n' SHELL_CWD "$PWD"
+RINUX_SHELL_CWD=/tmp
+rinux# printf '%s\n' test > /tmp/roundtrip && [ "$(cat /tmp/roundtrip)" = test ]
+ && test -r /proc/version && printf 'RINUX_%s\n' SHELL_IO_OK
+RINUX_SHELL_IO_OK
+rinux# exit $?
+RINUX_SHELL_EXIT=0
+
+PASS: Rinux shell-smoke (tcg)
+
+7c34721ec974de527d76c32dcb25baa4cfd7214979e024e873c8c1f1abdf4909  kernel.elf
+428a98dc4eadaa2e2f4e053445f6af8ca2b0c9e3583700d036a26db81d65f5cb  initramfs.cpio.gz
+e6ebb310bc85b8f2670b24b35d36870d8f85193acfe281c6e786cff875b7f7a1  rinux.iso

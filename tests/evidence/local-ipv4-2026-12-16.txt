@@ -1,0 +1,72 @@
+# Rinux · TCP a la propia IPv4 tras cambiar el prefijo · 2026-12-16
+# Revisión de código dad57afff6e8f609949c5c58e6c3aa643055a270 (base 2c24ebb).
+# Linux x86-64, QEMU 10.0.13 TCG, OVMF, q35, 1 vCPU y 2 GiB por VM.
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=300
+# make verify-host; make repro-ifconfig; make repro-local-ipv4; make repro-connected-route
+# Se reutilizó el ELF de verify-full; no cambió el kernel.
+# Backend QEMU restrict=on sin reenvío. Los sockets del intercambio
+# TCP están en el invitado y pertenecen al mismo proceso. Sin redes externas.
+# El diagnóstico de rutas no envía paquetes ni configura rutas.
+
+# Anfitrión: make verify-host
+Ran 27 tests in 0.299s
+OK
+RESULT pass=42 fail=0 skip=0
+PASS: Linux reference (42 cases)
+PASS: Linux threads reference (3 cases)
+SKIP: Rinux guest not requested (run make conformance)
+
+# ifconfig existente
+1108c9494a5e50818da3acb98c693347cece1b41472b44295f95e1ecda9ae0a8  ifconfig-probe
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+77eda464e8ef4c27bc9a6de7976464d18c456728c3918448878b4c403e9086c9  initramfs.cpio.gz
+0fed20e53e3c1fbfc89bbd88193b5fa2be25a0b0164188ab0bfb2ab822b34409  rinux.iso
+REPRO_START
+REPRO_INITIAL_IP_OK
+REPRO_ADDR_PRESERVES_MASK
+REPRO_MASK_PRESERVES_ADDR
+REPRO_FLAGS_HONEST
+REPRO_INVALID_REJECTED
+REPRO_CAPABILITY_OK
+REPRO_NO_MUTATION_ON_ERROR
+REPRO_IOCTL_RC=0
+REPRO_IOCTL_READBACK_OK
+REPRO_BIND_NEW_ADDR_OK
+    inet 10.0.2.17/24 brd 10.0.2.255 scope global eth0
+REPRO_ADDRESS_OK
+REPRO_SURVIVED
+RINUX_PROBE_EXIT=0
+
+# TCP local
+b8e13165b579cd14cc30c50314e05ed15db555304df34980f438d59232d97635  local-ipv4-probe
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+b51bba2d7fdb6e7fa570461dc672733ffd654c8d5a723663fc0f89afe2ea3736  initramfs.cpio.gz
+1e0f797cb04c28d406d686ac74cd08c6064d349ddc7262bb86298df7eb01a732  rinux.iso
+REPRO_LOCAL_START
+local TCP exchange complete
+REPRO_LOCAL_LOOPBACK=PASS
+REPRO_LOCAL_INITIAL=PASS
+local TCP exchange complete
+REPRO_LOCAL_TCP_BEFORE=PASS
+    inet 10.0.2.17/26 brd 10.0.2.63 scope global eth0
+REPRO_LOCAL_RECONFIGURED=PASS
+local TCP exchange complete
+REPRO_LOCAL_TCP_AFTER=PASS
+RINUX_PROBE_EXIT=0
+
+# consulta de ruta
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+d49abd83ae56a2e6532d0e3fd503c17db6cc20863f659cd268a1727b555b98ee  initramfs.cpio.gz
+8fed2532e41a03f20e577714c17171da5af908590e57811e5840710df2ee470a  rinux.iso
+REPRO_ROUTE_START
+ip: RTNETLINK answers: Operation not supported
+ip: dump terminated
+REPRO_ROUTE_BEFORE=BLOCKED
+    inet 10.0.2.17/26 brd 10.0.2.63 scope global eth0
+REPRO_ROUTE_RECONFIGURED=PASS
+ip: RTNETLINK answers: Operation not supported
+ip: dump terminated
+REPRO_ROUTE_AFTER=BLOCKED
+RINUX_PROBE_EXIT=1
+
+# make repro-connected-route: salida 2 (operación netlink no soportada).

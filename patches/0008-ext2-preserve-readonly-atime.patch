@@ -1,0 +1,65 @@
+diff --git a/kernel/core/src/fs/fs_impls/ext2/inode/mod.rs b/kernel/core/src/fs/fs_impls/ext2/inode/mod.rs
+--- a/kernel/core/src/fs/fs_impls/ext2/inode/mod.rs
++++ b/kernel/core/src/fs/fs_impls/ext2/inode/mod.rs
+@@ -86,7 +86,12 @@
+ };
+ use super::{fs::Ext2, prelude::*, xattr::Xattr};
+ use crate::{
+-    fs::{ext2::utils, file::InodeMode, pipe::Pipe, vfs::inode::Extension},
++    fs::{
++        ext2::utils,
++        file::InodeMode,
++        pipe::Pipe,
++        vfs::{file_system::FsFlags, inode::Extension},
++    },
+     vm::page_cache::Vmo,
+ };
+
+@@ -196,6 +201,13 @@
+         self.fs
+             .upgrade()
+             .ok_or_else(|| errno!(EIO, "filesystem already dropped"))
++    }
++
++    /// Record access without dirtying the inode on a read-only filesystem.
++    fn touch_atime_on_read(&self) {
++        if self.fs().is_ok_and(|fs| !fs.fs_flags().contains(FsFlags::RDONLY)) {
++            self.inner.write().set_atime(utils::now());
++        }
+     }
+
+     /// Returns the logical file size in bytes.
+diff --git a/kernel/core/src/fs/fs_impls/ext2/inode/file.rs b/kernel/core/src/fs/fs_impls/ext2/inode/file.rs
+--- a/kernel/core/src/fs/fs_impls/ext2/inode/file.rs
++++ b/kernel/core/src/fs/fs_impls/ext2/inode/file.rs
+@@ -35,7 +35,7 @@
+
+         let read_len = self.inner.read().read_at(offset, writer)?;
+         if read_len > 0 {
+-            self.inner.write().set_atime(utils::now());
++            self.touch_atime_on_read();
+         }
+         Ok(read_len)
+     }
+@@ -74,7 +74,7 @@
+         let fs = self.fs()?;
+         let read_len = self.inner.read().read_direct_at(&fs, offset, writer)?;
+         if read_len > 0 {
+-            self.inner.write().set_atime(utils::now());
++            self.touch_atime_on_read();
+         }
+         Ok(read_len)
+     }
+diff --git a/kernel/core/src/fs/fs_impls/ext2/inode/dir/mod.rs b/kernel/core/src/fs/fs_impls/ext2/inode/dir/mod.rs
+--- a/kernel/core/src/fs/fs_impls/ext2/inode/dir/mod.rs
++++ b/kernel/core/src/fs/fs_impls/ext2/inode/dir/mod.rs
+@@ -60,6 +60,8 @@
+             let inner = self.inner.read();
+             inner.readdir_at(offset, visitor)
+         };
+-        self.inner.write().set_atime(utils::now());
++        if result.is_ok() {
++            self.touch_atime_on_read();
++        }
+         result
+     }

@@ -1,0 +1,73 @@
+# 2026-12-16 · Rinux · verificación completa desde un clon nuevo
+# Código probado: 650577865d95a3e4f9a89a279d20cc7651097258
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=900 RINUX_HTTP_PORT=18011 make verify-full
+# Debian x86-64, compilación con la nightly fijada y caché de Cargo, sin instalar en el sistema.
+# QEMU 10.0.13, OVMF, 1 vCPU, 2 GiB. Extracto. No se afirma KVM ni bare-metal.
+
+kernel.elf sha256 a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346
+rinux.iso (boot y stability) sha256 27367cfb0102eb2916b7c275bf038d63a25c41132c8f4fd3c87c6b534c06e80f
+
+# make verify-host
+PASS: Linux reference (42 cases)
+PASS: Linux threads reference (3 cases)
+SKIP: Rinux guest not requested (run make conformance)
+
+# make verify-full · 14 arranques
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+PASS: same initramfs bytes across time, path and umask; different shell mode
+QEMU: boot, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux boot (tcg)
+QEMU: stability, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux stability (tcg)
+CI: PASS (doctor, base, clock, initramfs, build, boot, stability)
+Ran 22 tests in 0.294s
+RESULT pass=42 fail=0 skip=0
+PASS: Linux reference (42 cases)
+QEMU: conformance, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux conformance (tcg)
+QEMU: procfs-sleep, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux procfs-sleep (tcg)
+QEMU: proc-self-exe, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux proc-self-exe (tcg)
+QEMU: dynamic-glibc, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux dynamic-glibc (tcg)
+QEMU: netlink-newaddr, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux netlink-newaddr (tcg)
+QEMU: ifconfig-addr, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux ifconfig-addr (tcg)
+QEMU: net-http, tcg, cpus=1, ram=2G, timeout=900s
+HTTP 1: 200 HTTP_BODY_OK
+HTTP 2: 200 HTTP_BODY_OK
+PASS: Rinux net-http (tcg)
+PASS: Rinux guest suite
+QEMU: shell-smoke, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux shell-smoke (tcg)
+QEMU: storage-write, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux storage-write (tcg)
+QEMU: storage-read, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux storage-read (tcg)
+PASS: Rinux storage-smoke (tcg)
+THREADS_START
+THREADS_MUTEX_PASS
+THREADS_CONDITION_PASS
+THREADS_TIMEOUT_PASS
+THREADS_END
+PASS: Linux threads reference (3 cases)
+QEMU: threads, tcg, cpus=1, ram=2G, timeout=900s
+PASS: Rinux threads (tcg)
+QEMU: net-http-stdlib, tcg, cpus=1, ram=2G, timeout=900s
+HTTP 1: 200 HTTP_BODY_OK
+HTTP 2: 200 HTTP_BODY_OK
+PASS: Rinux net-http-stdlib (tcg)
+PASS: Rinux extended suite
+
+# Estado del disco efímero (SHA256)
+6ee2c3d488db99b6d6d0dc665124222d7ef9d71f796f5d3f45af0ed65bfbb98a  formatted
+fe697d7131fc80f64c3ac6d63acb14a9aa45b85e9be8818855aa2dc92fbfdee0  storage-write
+fe697d7131fc80f64c3ac6d63acb14a9aa45b85e9be8818855aa2dc92fbfdee0  storage-read
+
+# Controles independientes en el anfitrión
+PASS: 23 files match the source used by the compiled kernel
+Preflight en PATH sin curl: [FALTA] curl (código no nulo; no se compila)
+PASS: invoked make shell in a real host PTY and exited QEMU using its console
+PASS: updated shell scripts pass ShellCheck; verified Python syntax in 8 files

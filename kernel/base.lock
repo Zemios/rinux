@@ -24,4 +24,8 @@ files = [
     "patches/0002-proc-exe-interpreter.patch",
     "patches/0003-netlink-newaddr-ack.patch",
     "patches/0004-wildcard-bind.patch",
+    "patches/0005-tsc-coeff-window.patch",
+    "patches/0006-ifconfig-ipv4-ioctls.patch",
+    "patches/0007-bind-current-ipv4.patch",
+    "patches/0008-ext2-preserve-readonly-atime.patch",
 ]

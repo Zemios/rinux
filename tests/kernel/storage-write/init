@@ -60,6 +60,30 @@ test "$(stat -c '%i %s %a' "$dst")" = "$inode 4097 604"
 cmp /samples/4097 - <&3
 exec 3<&-
 echo DISK_MOVE_SAME_INODE
+
+# The old destination remains readable through its open descriptor;
+# opening the same name again must instead reach the source inode.
+src=/mnt/inbox/replacement
+dst=/mnt/archive/replacement
+cat /samples/4097 > "$src"
+chmod 640 "$src"
+cat /samples/4095 > "$dst"
+chmod 600 "$dst"
+inode=$(stat -c %i "$src")
+old_inode=$(stat -c %i "$dst")
+test "$inode" -gt 0
+test "$old_inode" -gt 0
+test "$inode" != "$old_inode"
+exec 3< "$dst"
+mv "$src" "$dst"
+test ! -e "$src"
+test ! -L "$src"
+test "$(stat -c '%i %s %a' "$dst")" = "$inode 4097 640"
+cmp /samples/4097 "$dst"
+echo DISK_REPLACE_NAME_OK
+cmp /samples/4095 - <&3
+exec 3<&-
+echo DISK_REPLACE_OLD_FD_OK
 sync
 echo DISK_WRITE_SYNCED
 umount /mnt

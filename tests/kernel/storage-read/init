@@ -46,5 +46,14 @@ test ! -L "$dst"
 test "$(stat -c '%s %a' "$dst")" = '4097 604'
 cmp /samples/4097 "$dst"
 echo DISK_MOVE_PERSISTED
+
+test ! -e /mnt/inbox/replacement
+test ! -L /mnt/inbox/replacement
+dst=/mnt/archive/replacement
+test -f "$dst"
+test ! -L "$dst"
+test "$(stat -c '%s %a' "$dst")" = '4097 640'
+cmp /samples/4097 "$dst"
+echo DISK_REPLACE_PERSISTED
 umount /mnt
 echo DISK_READ_UNMOUNTED

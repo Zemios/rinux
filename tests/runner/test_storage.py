@@ -74,5 +74,17 @@ class StorageTests(unittest.TestCase):
                     validate(log + "\nRINUX_PROBE_EXIT=0\n", suite)
 
 
+    def test_replacement_needs_open_descriptor_and_persistent_name(self):
+        for suite, marker in [("storage-write", "DISK_REPLACE_OLD_FD_OK"),
+                              ("storage-read", "DISK_REPLACE_PERSISTED")]:
+            records = EXPECTED[suite]
+            self.assertIn(marker, records)
+            for substitute in ("", "DISK_REPLACE_NAME_OK"):
+                mutated = [line if line != marker else substitute for line in records]
+                log = "\n".join(filter(None, mutated)) + "\nRINUX_PROBE_EXIT=0\n"
+                with self.subTest(suite=suite, substitute=substitute), self.assertRaises(ValueError):
+                    validate(log, suite)
+
+
 if __name__ == "__main__":
     unittest.main()

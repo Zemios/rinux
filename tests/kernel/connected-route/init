@@ -1,0 +1,44 @@
+#!/bin/sh
+# Diagnostic only. No TCP, packet probes, routes written or forwarding.
+# shellcheck source=tests/kernel/local-ipv4/setup
+. /local-ipv4-setup
+set -eu
+echo REPRO_ROUTE_START
+prepare_ipv4
+result=0
+
+route_present() {
+    prefix=$1
+    obsolete=$2
+    rc=0
+    timeout 6 ip -4 route show > /tmp/route 2>&1 || rc=$?
+    cat /tmp/route
+    if [ "$rc" = 0 ] && grep -Eq "^$prefix dev eth0( |$)" /tmp/route &&
+        ! grep -Eq "^$obsolete dev eth0( |$)" /tmp/route; then
+        return 0
+    fi
+    if grep -Fq 'Operation not supported' /tmp/route; then
+        return 2
+    fi
+    return 1
+}
+
+status() {
+    label=$1
+    case "$2" in
+        0) echo "REPRO_${label}=PASS" ;;
+        2) echo "REPRO_${label}=BLOCKED"; result=1 ;;
+        *) echo "REPRO_${label}=FAIL"; result=1 ;;
+    esac
+}
+
+read_initial_ipv4
+rc=0
+route_present '10\.0\.2\.0/24' '10\.0\.2\.0/26' || rc=$?
+status ROUTE_BEFORE "$rc"
+change_ipv4
+echo REPRO_ROUTE_RECONFIGURED=PASS
+rc=0
+route_present '10\.0\.2\.0/26' '10\.0\.2\.0/24' || rc=$?
+status ROUTE_AFTER "$rc"
+exit "$result"

@@ -182,6 +182,12 @@ def prepare(suite, work, report, probe):
         target = root / "ifconfig-probe"
         build_probe(target, ROOT / "tests/kernel/ifconfig-addr/probe.c")
         fingerprint(target, report)
+    if suite in ("local-ipv4", "connected-route"):
+        shutil.copy2(ROOT / "tests/kernel/local-ipv4/setup", root / "local-ipv4-setup")
+    if suite == "local-ipv4":
+        target = root / "local-ipv4-probe"
+        build_probe(target, ROOT / "tests/kernel/local-ipv4/probe.c")
+        fingerprint(target, report)
     if suite == "net-http":
         shutil.copy2(ROOT / "tests/kernel/net-http/probe.py", root / "http-probe.py")
     if suite == "net-http-stdlib":
@@ -346,7 +352,7 @@ def guest(suite, work, report, image, mode, disk=None):
     serial.touch()
     command, cpus, memory = qemu_command(work, image, mode, f"file:{serial}")
     port = None
-    if suite in ("netlink-newaddr", "ifconfig-addr", *HTTP_SUITES):
+    if suite in ("netlink-newaddr", "ifconfig-addr", "local-ipv4", "connected-route", *HTTP_SUITES):
         network = "user,id=n0,restrict=on"
         if suite in HTTP_SUITES:
             port = int(os.environ.get("RINUX_HTTP_PORT", "18000"))

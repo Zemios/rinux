@@ -1,0 +1,17 @@
+#!/bin/sh
+# No forwarding or external endpoints: both TCP sockets live in this VM.
+# shellcheck source=tests/kernel/local-ipv4/setup
+. /local-ipv4-setup
+set -eu
+echo REPRO_LOCAL_START
+prepare_ipv4
+timeout 6 /local-ipv4-probe loopback
+echo REPRO_LOCAL_LOOPBACK=PASS
+read_initial_ipv4
+echo REPRO_LOCAL_INITIAL=PASS
+timeout 6 /local-ipv4-probe before
+echo REPRO_LOCAL_TCP_BEFORE=PASS
+change_ipv4
+echo REPRO_LOCAL_RECONFIGURED=PASS
+timeout 6 /local-ipv4-probe after
+echo REPRO_LOCAL_TCP_AFTER=PASS

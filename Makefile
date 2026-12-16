@@ -4,7 +4,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .NOTPARALLEL: verify-guest
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke test-initramfs storage-smoke threads threads-host verify-tools verify-full
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke test-initramfs repro-local-ipv4 repro-connected-route storage-smoke threads threads-host verify-tools verify-full
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -77,6 +77,10 @@ repro-exe: ## Verifica el intérprete de /proc/self/exe en un script
 	@bash scripts/repro.sh proc-self-exe
 repro-ifconfig: ## Prueba ifconfig, máscara, permisos y bind a la nueva IP en QEMU
 	@bash scripts/repro.sh ifconfig-addr
+repro-local-ipv4: ## Verifica TCP a la propia IPv4 antes y después de cambiarla
+	@python3 -B scripts/run_guest.py local-ipv4
+repro-connected-route: ## Diagnostica la ruta conectada; no afirma soporte si no hay volcado
+	@python3 -B scripts/run_guest.py connected-route
 repro-netlink: ## Exige EEXIST sin bloqueo y una dirección nueva visible
 	@bash scripts/repro.sh netlink-newaddr
 dynlink: ## Comprueba true, echo, dash, Git y Python dinámicos con glibc
@@ -85,7 +89,7 @@ net-http-stdlib: ## Prueba el módulo http.server de CPython con resolución loc
 	@python3 -B scripts/run_guest.py net-http-stdlib
 net-http: ## HTTP extremo a extremo: curl del host contra python en el invitado
 	@bash scripts/net-http.sh
-verify-guest: test-runner conformance repro-procfs repro-exe dynlink repro-netlink repro-ifconfig net-http ## Pruebas sobre build/kernel.elf con QEMU
+verify-guest: test-runner conformance repro-procfs repro-exe dynlink repro-netlink repro-ifconfig repro-local-ipv4 net-http ## Pruebas sobre build/kernel.elf con QEMU
 	@echo "PASS: Rinux guest suite"
 state: ## Resumen del estado verificable
 	@bash scripts/state.sh

@@ -1,0 +1,65 @@
+# Rinux · renombrado sobre un destino ext2 existente · 2026-12-16
+# Revisión de código 1d36309a87a5ee9a788e868fc0700f56e10ee172 (base 73068c9).
+# Linux x86-64, QEMU 10.0.13 TCG, OVMF, q35, 1 vCPU y 2 GiB por VM.
+# RINUX_ACCEL=tcg RINUX_TIMEOUT=300 make storage-smoke
+# Se reutilizó el ELF de verify-full; no cambió el kernel.
+# Disco ext2 efímero de 16 MiB con bloques de 4096 bytes; sin red.
+# No se repitió verify-full ni se probó atomicidad concurrente.
+
+# Anfitrión: make verify-host
+Ran 27 tests in 0.308s
+OK
+RESULT pass=42 fail=0 skip=0
+PASS: Linux reference (42 cases)
+PASS: Linux threads reference (3 cases)
+SKIP: Rinux guest not requested (run make conformance)
+
+# Ext2 · storage-write
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+5558d12b97074c5bdcdee3a3a19b2e580401e2a8b872fb684edee4e9da189ec7  initramfs.cpio.gz
+aeff311800695645bfe48fd4489dd0e733d7ef71a4181000f6b2dad34afca542  rinux.iso
+DISK_WRITE_START
+DISK_MOUNTED_RW
+DISK_STORED=0
+DISK_STORED=1
+DISK_STORED=4095
+DISK_STORED=4096
+DISK_STORED=4097
+DISK_STORED=65553
+DISK_SHRUNK=49149
+DISK_EXTENDED=65553
+DISK_MOVE_SAME_INODE
+DISK_REPLACE_NAME_OK
+DISK_REPLACE_OLD_FD_OK
+DISK_WRITE_SYNCED
+DISK_WRITE_UNMOUNTED
+RINUX_PROBE_EXIT=0
+# Tres llamadas rename: registro, movimiento y reemplazo.
+[     4.292] INFO  : [pid=5][tid=5][id=82][SYS_RENAME]
+[    10.608] INFO  : [pid=34][tid=34][id=82][SYS_RENAME]
+[    12.380] INFO  : [pid=43][tid=43][id=82][SYS_RENAME]
+
+# Ext2 · storage-read
+a323bca2c6b98a447addfe17157f1eb480e60c3f68203bc4e6af8a1a8fdfc346  kernel.elf
+c11fe6108bf8157ab95dfaee049135828dec53e9f97ca67d039ae2c3de3d3d71  initramfs.cpio.gz
+b4df9dae33278e812cf10642d76717e75046d549e768a1067c46f1e7fb31889e  rinux.iso
+DISK_READ_START
+DISK_MOUNTED_RO
+DISK_WRITE_REFUSED
+DISK_READ_EXACT
+DISK_VERIFIED=0
+DISK_VERIFIED=1
+DISK_VERIFIED=4095
+DISK_VERIFIED=4096
+DISK_VERIFIED=4097
+DISK_VERIFIED=65553
+DISK_ZERO_FILL_OK
+DISK_MOVE_PERSISTED
+DISK_REPLACE_PERSISTED
+DISK_READ_UNMOUNTED
+RINUX_PROBE_EXIT=0
+
+# SHA256 de la imagen antes y después de cada arranque
+a84322fcc1ce5e3c4281a79dca395fd545038eb1a64890db1c6db7e5277a397e  formatted
+7fd0e89ed173a4afa36b3221d29c117048dbc70bf55b58eaf8b6c915461a8214  storage-write
+7fd0e89ed173a4afa36b3221d29c117048dbc70bf55b58eaf8b6c915461a8214  storage-read

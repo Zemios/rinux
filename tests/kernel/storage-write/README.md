@@ -52,6 +52,17 @@ pero no la ruta antigua. Compara los bytes y los permisos del único
 destino, y la huella de la imagen no cambia.
 [Resultados y huellas](../../evidence/storage-move-2026-12-16.txt).
 
+## Renombrado sobre un destino existente
+
+El origen contiene 4097 bytes y tiene modo 0640. El destino inicial,
+de 4095 bytes y modo 0600, se abre antes del movimiento. Tras el
+movimiento el nombre debe resolver al inodo, modo y bytes del origen,
+pero el descriptor anterior debe seguir leyendo íntegro el destino
+antiguo. Tras arrancar la segunda VM, el origen no existe y el nombre
+del destino conserva los nuevos bytes y permisos. La lectura no
+cambia la huella de la imagen. No se prueba la atomicidad frente a
+lectores concurrentes. [Resultados y huellas](../../evidence/storage-replace-2026-12-16.txt).
+
 ## Alcance
 
 El [extracto](../../evidence/storage-2026-12-16.txt) conserva dos límites.

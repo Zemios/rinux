@@ -24,6 +24,7 @@ pasó también los catorce arranques TCG, con 25 tests del verificador.
 - [Ext2 multibloque](storage-multipart-2026-12-16.txt). Seis tamaños, escrituras por partes y permisos tras reiniciar.
 - [Truncado ext2](storage-resize-2026-12-16.txt). El prefijo se conserva y los 16 404 bytes de la región ampliada quedan a cero tras reiniciar.
 - [Renombrado ext2](storage-move-2026-12-16.txt). El movimiento conserva el inodo y un descriptor abierto. Tras reiniciar, solo existe el destino y conserva 4097 bytes y modo 0604.
+- [Reemplazo ext2](storage-replace-2026-12-16.txt). El nombre da acceso al archivo nuevo y el descriptor anterior sigue leyendo el antiguo. El nuevo persiste tras reiniciar.
 - [Hilos POSIX](threads-2026-12-16.txt). Tres casos con un mismo binario estático en Linux y Rinux.
 - [Aplicaciones](git-python-2026-12-16.txt). Git y Python intercambian un objeto real con el mismo identificador que en Linux.
 

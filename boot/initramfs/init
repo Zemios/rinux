@@ -32,18 +32,22 @@ echo RINUX_MOUNTS_DONE
 if [ "$MODE" = "shell" ]; then
     echo
     echo "=============================================="
-    echo " Rinux — shell interactiva (PID 1)"
+    echo " Rinux — shell interactiva"
     echo " uname -a | cat /proc/version | ls / | ps"
     echo " cat /proc/self/exe | cat /proc/meminfo"
     echo " Para salir de QEMU: Ctrl-A y luego X"
-    echo " (exit mata a PID 1 y el kernel entra en panico,"
-    echo "  igual que en Linux: no es un fallo)"
+    echo " exit cierra la shell sin parar el kernel"
     echo "=============================================="
     echo
-    export PATH=/bin
+    PATH=/bin
     HOME=/
-    export HOME
-    exec /bin/sh -i
+    PS1="rinux# "
+    export PATH HOME PS1
+    echo RINUX_SHELL_READY
+    /bin/sh -i
+    rc=$?
+    echo "RINUX_SHELL_EXIT=$rc"
+    while :; do sleep 60 || exit 1; done
 fi
 
 i=0

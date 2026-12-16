@@ -4,7 +4,7 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 export RINUX_HOME ?= $(CURDIR)
 .DEFAULT_GOAL := help
 .NOTPARALLEL: verify-guest
-.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib
+.PHONY: help setup doctor base build boot shell stability test lint audit image clean state ci repro-procfs conformance repro-netlink net-http conformance-host test-runner verify-host repro-exe dynlink verify-guest test-clock repro-ifconfig verify-base verify net-http-stdlib shell-smoke
 
 help: ## Muestra los targets disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -22,6 +22,8 @@ boot: ## Arranca en QEMU y exige el marcador correcto
 	@bash scripts/run.sh boot
 shell: ## Arranca Rinux con shell interactiva en la terminal
 	@bash scripts/shell.sh
+shell-smoke: ## Escribe y lee en la shell real de QEMU, y comprueba su salida
+	@python3 -B scripts/run_guest.py shell-smoke
 stability: ## Exige PID 1 estable 60 s sin reinicios
 	@bash scripts/stability.sh
 test: ## Batería de tests

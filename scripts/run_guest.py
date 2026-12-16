@@ -2,7 +2,9 @@
 import argparse
 import hashlib
 import os
+import pty
 import re
+import selectors
 import shutil
 import subprocess as sp
 import sys
@@ -10,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from check_results import ANSI, BOOT_RECORDS, EXPECTED, manifest, validate
+from check_results import ANSI, BOOT_RECORDS, EXPECTED, SHELL_RECORDS, manifest, validate
 
 ROOT = Path(os.environ.get("RINUX_HOME", Path(__file__).resolve().parents[1])).resolve()
 KERNEL = ROOT / "build/kernel.elf"
@@ -177,9 +179,7 @@ def check_http(port, report):
         print(f"HTTP {index}: 200 HTTP_BODY_OK", flush=True)
 
 
-def guest(suite, work, report, image, mode):
-    serial = report / "serial.log"
-    serial.touch()
+def qemu_command(work, image, mode, serial):
     variables = work / "vars.fd"
     shutil.copy2(VARS, variables)
     cpus = os.environ.get("BOOT_CPUS", "2" if mode == "kvm" else "1")
@@ -187,12 +187,122 @@ def guest(suite, work, report, image, mode):
     command = [QEMU, "-m", memory, "-smp", cpus, "-accel", mode,
                "-cpu", "host" if mode == "kvm" else "max", "-machine", "q35", "-vga", "std",
                "-display", "none", "-monitor", "none", "-boot", "d", "-no-reboot",
-               "-cdrom", image, "-serial", f"file:{serial}",
+               "-cdrom", image, "-serial", serial,
                "-drive", f"if=pflash,format=raw,readonly=on,file={CODE}",
                "-drive", f"if=pflash,format=raw,file={variables}"]
     for directory in os.environ.get("RINUX_QEMU_DATA", "").split(os.pathsep):
         if directory:
             command += ["-L", directory]
+    return command, cpus, memory
+
+
+def stop(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except sp.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def probe_timeout(mode):
+    default = "480" if mode == "tcg" else "150"
+    return int(os.environ.get("RINUX_TIMEOUT", os.environ.get("BOOT_TIMEOUT", default)))
+
+
+def shell_image(work, report):
+    initrd = work / "initramfs.cpio.gz"
+    image = work / "rinux.iso"
+    env = {**os.environ, "RINUX_HOME": str(ROOT), "RINUX_INIT_MODE": "shell",
+           "KERNEL": str(KERNEL), "INITRD": str(initrd), "RINUX_BOOT_LOGLEVEL": "warn"}
+    with (report / "image.log").open("wb") as stream:
+        for builder, artifact in [("build-initramfs.sh", initrd), ("build-iso.sh", image)]:
+            sp.run(["bash", ROOT / "scripts" / builder, artifact], env=env, check=True,
+                   stdout=stream, stderr=sp.STDOUT)
+    for artifact in (KERNEL, initrd, image):
+        fingerprint(artifact, report)
+    return image
+
+
+def shell_smoke(command, report, timeout):
+    master, slave = pty.openpty()
+    data = b""
+    sent = False
+    cursor_reports = 0
+    process = None
+    try:
+        process = sp.Popen(command, stdin=slave, stdout=slave, stderr=slave)
+        os.close(slave)
+        slave = None
+        deadline = time.monotonic() + timeout
+        with selectors.DefaultSelector() as selector, (report / "serial.log").open("wb") as log:
+            selector.register(master, selectors.EVENT_READ)
+            while time.monotonic() < deadline:
+                if not selector.select(timeout=0.25):
+                    if process.poll() is not None:
+                        raise ValueError(f"QEMU exited during shell test: {process.returncode}")
+                    continue
+                chunk = os.read(master, 8192)
+                if not chunk:
+                    raise ValueError("QEMU console closed during shell test")
+                log.write(chunk)
+                log.flush()
+                data += chunk
+                if len(data) > 1024 * 1024:
+                    raise ValueError("QEMU shell wrote too much output")
+                # BusyBox line editing may ask the terminal for its cursor position.
+                requests = data.count(b"\x1b[6n")
+                if requests > cursor_reports:
+                    os.write(master, b"\x1b[1;1R" * (requests - cursor_reports))
+                    cursor_reports = requests
+                text = ANSI.sub("", data.decode("utf-8", errors="replace"))
+                text = re.sub(r"\r+\n", "\n", text)
+                if "Uncaught panic" in text or "Kernel panic" in text:
+                    raise ValueError("guest kernel panic during shell test")
+                lines = text.split("\n")[:-1]
+                if not sent and "RINUX_SHELL_READY" in lines and text.endswith("rinux# "):
+                    # None of the expected result lines is present in the input.
+                    os.write(master, b"cd /tmp && printf 'RINUX_%s=%s\\n' SHELL_CWD \"$PWD\"\n")
+                    os.write(master, b"printf '%s\\n' test > /tmp/roundtrip && "
+                              b"[ \"$(cat /tmp/roundtrip)\" = test ] && "
+                              b"test -r /proc/version && printf 'RINUX_%s\\n' SHELL_IO_OK\n")
+                    os.write(master, b"exit $?\n")
+                    sent = True
+                if sent and SHELL_RECORDS[-1] in lines:
+                    validate(text, "shell-smoke")
+                    # Exit QEMU the same way a person does at the terminal.
+                    os.write(master, b"\x01x")
+                    if process.wait(timeout=8) != 0:
+                        raise ValueError(f"QEMU shell quit with exit {process.returncode}")
+                    return
+            raise ValueError("timeout waiting for a real shell prompt and clean exit")
+    finally:
+        if process is not None:
+            stop(process)
+        os.close(master)
+        if slave is not None:
+            os.close(slave)
+
+
+def shell(suite, work, report, mode):
+    if suite == "shell" and not sys.stdin.isatty():
+        raise Blocked("make shell requires a terminal; use make shell-smoke for automation")
+    command, cpus, memory = qemu_command(work, shell_image(work, report), mode, "mon:stdio")
+    command += ["-nic", "none"]
+    if suite == "shell":
+        print(f"QEMU: shell, {mode}, cpus={cpus}, ram={memory}. Ctrl-A then X to stop.", flush=True)
+        sp.run(command, check=True)
+    else:
+        timeout = probe_timeout(mode)
+        print(f"QEMU: shell-smoke, {mode}, cpus={cpus}, ram={memory}, timeout={timeout}s", flush=True)
+        shell_smoke(command, report, timeout)
+
+
+def guest(suite, work, report, image, mode):
+    serial = report / "serial.log"
+    serial.touch()
+    command, cpus, memory = qemu_command(work, image, mode, f"file:{serial}")
     port = None
     if suite in ("netlink-newaddr", "ifconfig-addr", *HTTP_SUITES):
         network = "user,id=n0,restrict=on"
@@ -205,8 +315,7 @@ def guest(suite, work, report, image, mode):
     else:
         command += ["-nic", "none"]
 
-    default = "480" if mode == "tcg" else "150"
-    timeout = int(os.environ.get("RINUX_TIMEOUT", os.environ.get("BOOT_TIMEOUT", default)))
+    timeout = probe_timeout(mode)
     deadline = time.monotonic() + timeout
     end = BOOT_RECORDS[suite][-1] if suite in BOOT_RECORDS else "RINUX_PROBE_EXIT="
     contacted = False
@@ -231,13 +340,7 @@ def guest(suite, work, report, image, mode):
             else:
                 raise ValueError(f"timeout waiting for {end}")
         finally:
-            if process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except sp.TimeoutExpired:
-                    process.kill()
-                    process.wait()
+            stop(process)
     if port and not contacted:
         raise ValueError("guest ended without two HTTP checks")
     validate(serial.read_bytes().decode("utf-8", errors="replace"), suite)
@@ -245,7 +348,7 @@ def guest(suite, work, report, image, mode):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=["reference", "conformance", *EXPECTED, *BOOT_RECORDS])
+    parser.add_argument("suite", choices=["reference", "conformance", "shell", "shell-smoke", *EXPECTED, *BOOT_RECORDS])
     suite = parser.parse_args().suite
     try:
         (ROOT / "build").mkdir(exist_ok=True)
@@ -260,6 +363,10 @@ def main():
                 return 0
             mode = acceleration()
             requirements(suite)
+            if suite in ("shell", "shell-smoke"):
+                shell(suite, work, report, mode)
+                print(f"PASS: Rinux {suite} ({mode})")
+                return 0
             if suite in BOOT_RECORDS:
                 image = ROOT / "build/rinux.iso"
                 fingerprint(image, report)

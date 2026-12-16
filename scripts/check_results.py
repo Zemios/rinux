@@ -45,6 +45,14 @@ BOOT_RECORDS = {
 }
 
 
+SHELL_RECORDS = [
+    "RINUX_BOOT_COMPLETE", "RINUX_MODE=shell", "MOUNT proc -> /proc: OK",
+    "MOUNT sysfs -> /sys: OK", "MOUNT devtmpfs -> /dev: OK",
+    "MOUNT tmpfs -> /tmp: OK", "RINUX_MOUNTS_DONE", "RINUX_SHELL_READY",
+    "RINUX_SHELL_CWD=/tmp", "RINUX_SHELL_IO_OK", "RINUX_SHELL_EXIT=0",
+]
+
+
 def manifest(path=CASES):
     cases = path.read_text(encoding="ascii").splitlines()
     if (len(cases) < 20 or len(set(cases)) != len(cases)
@@ -56,7 +64,12 @@ def manifest(path=CASES):
 def validate(text, suite):
     host = suite == "reference"
     prefixes = PROTOCOL
-    if suite in BOOT_RECORDS:
+    if suite == "shell-smoke":
+        text = re.sub(r"\r+\n", "\n", text)
+        expected = SHELL_RECORDS
+        prefixes = ("RINUX_BOOT_COMPLETE", "RINUX_MODE=", "MOUNT ", "RINUX_MOUNTS_DONE",
+                    "RINUX_SHELL_")
+    elif suite in BOOT_RECORDS:
         expected = BOOT_RECORDS[suite]
         prefixes = ("RINUX_BOOT_COMPLETE",) if suite == "boot" else (
             "RINUX_BOOT_COMPLETE", "RINUX_MODE=", "MOUNT ", "RINUX_MOUNTS_DONE",
@@ -71,7 +84,7 @@ def validate(text, suite):
     else:
         expected = list(EXPECTED[suite])
 
-    if not host and suite not in BOOT_RECORDS:
+    if not host and suite not in BOOT_RECORDS and suite != "shell-smoke":
         expected.append("RINUX_PROBE_EXIT=0")
     if not host:
         if "Uncaught panic" in text or "Kernel panic" in text:
@@ -94,7 +107,7 @@ def validate(text, suite):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=["reference", "conformance", *EXPECTED, *BOOT_RECORDS])
+    parser.add_argument("suite", choices=["reference", "conformance", "shell-smoke", *EXPECTED, *BOOT_RECORDS])
     parser.add_argument("log", type=Path)
     args = parser.parse_args()
     try:

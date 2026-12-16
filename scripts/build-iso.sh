@@ -16,7 +16,11 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/boot/grub"
 cp -f "$KERNEL" "$STAGE/boot/kernel.elf"
 cp -f "$INITRD" "$STAGE/boot/initramfs.cpio.gz"
-cp -f "$RINUX_HOME/boot/grub/grub.cfg" "$STAGE/boot/grub/grub.cfg"
+case ${RINUX_BOOT_LOGLEVEL:-info} in
+  info) cp -f "$RINUX_HOME/boot/grub/grub.cfg" "$STAGE/boot/grub/grub.cfg" ;;
+  warn) sed 's/loglevel=info/loglevel=warn/' "$RINUX_HOME/boot/grub/grub.cfg" > "$STAGE/boot/grub/grub.cfg" ;;
+  *) echo "Unsupported RINUX_BOOT_LOGLEVEL" >&2; exit 2 ;;
+esac
 
 mkdir -p "$(dirname "$OUT")"
 if [[ -n ${RINUX_GRUB_DIR:-} ]]; then

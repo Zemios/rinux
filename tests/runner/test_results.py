@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from check_results import BOOT_RECORDS, EXPECTED, manifest, validate
+from check_results import BOOT_RECORDS, EXPECTED, SHELL_RECORDS, manifest, validate
 
 
 class TranscriptTests(unittest.TestCase):
@@ -73,6 +73,16 @@ class TranscriptTests(unittest.TestCase):
                     log.replace("RINUX_STABLE_60S\n", ""), log + "RINUX_BOOT_COMPLETE\n"):
             with self.assertRaises(ValueError):
                 validate(bad, "stability")
+
+    def test_shell_requires_typed_commands_and_normal_exit(self):
+        log = "\n".join(SHELL_RECORDS) + "\n"
+        validate(log, "shell-smoke")
+        for bad in (log.replace("RINUX_SHELL_IO_OK", "rinux# echo RINUX_SHELL_IO_OK"),
+                    log.replace("RINUX_SHELL_EXIT=0", "RINUX_SHELL_EXIT=1"),
+                    log.replace("RINUX_SHELL_EXIT=0\n", ""),
+                    log + "Uncaught panic:\n"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                validate(bad, "shell-smoke")
 
     def test_bad_manifest(self):
         with tempfile.TemporaryDirectory() as root:

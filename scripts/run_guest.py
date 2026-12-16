@@ -12,7 +12,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from check_results import ANSI, BOOT_RECORDS, EXPECTED, SHELL_RECORDS, manifest, validate
+from check_results import (ANSI, BOOT_RECORDS, EXPECTED, SHELL_RECORDS,
+                           STORAGE_SIZES, manifest, validate)
 
 ROOT = Path(os.environ.get("RINUX_HOME", Path(__file__).resolve().parents[1])).resolve()
 KERNEL = ROOT / "build/kernel.elf"
@@ -134,6 +135,27 @@ def dynamic_binary(root, source, destination):
         shutil.copy2(lib, target)
 
 
+def storage_fixtures(root, suite):
+    """Prepare separate write inputs and read oracles, never from the disk under test."""
+    samples = root / "samples"
+    samples.mkdir()
+    for size in STORAGE_SIZES[:-1]:
+        data = hashlib.shake_256(f"rinux-ext2-{size}".encode("ascii")).digest(size)
+        (samples / str(size)).write_bytes(data)
+
+    # Offset 49152 starts the first indirect block with a 4 KiB block size.
+    data = hashlib.shake_256(b"rinux-ext2-multipart").digest(STORAGE_SIZES[-1])
+    patch = b"Rinux-ext2"
+    if suite == "storage-write":
+        (root / "prefix").write_bytes(data[:4093])
+        (root / "middle").write_bytes(data[4093:49149])
+        (root / "tail").write_bytes(data[49149:])
+        (root / "patch").write_bytes(patch)
+    else:
+        expected = data[:49149] + patch + data[49149 + len(patch):]
+        (root / "expected-multipart").write_bytes(expected)
+
+
 def prepare(suite, work, report, probe):
     root = work / "root"
     for folder in ("bin", "dev", "proc", "sys", "tmp", "etc"):
@@ -148,7 +170,8 @@ def prepare(suite, work, report, probe):
         shutil.copy2(probe, root / probe.name)
     if suite in STORAGE_CASES:
         (root / "mnt").mkdir()
-        for applet in ("cmp", "ls", "mv", "sync", "umount"):
+        storage_fixtures(root, suite)
+        for applet in ("chmod", "cmp", "dd", "ls", "mv", "stat", "sync", "umount"):
             (root / "bin" / applet).symlink_to("busybox")
     if suite == "ifconfig-addr":
         target = root / "ifconfig-probe"

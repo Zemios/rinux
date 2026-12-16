@@ -20,5 +20,17 @@ printf 'Rinux ext2 persistence fixture\n' > /tmp/expected
 cmp /tmp/expected /mnt/record
 test ! -e /mnt/record.tmp
 echo DISK_READ_EXACT
+for sample in /samples/*; do
+    size=${sample##*/}
+    file=/mnt/sample-$size
+    test -f "$file"
+    test "$(stat -c %s "$file")" = "$size"
+    cmp "$sample" "$file"
+    echo "DISK_VERIFIED=$size"
+done
+test -f /mnt/multipart
+test "$(stat -c '%s %a' /mnt/multipart)" = '65553 640'
+cmp /expected-multipart /mnt/multipart
+echo DISK_VERIFIED=65553
 umount /mnt
 echo DISK_READ_UNMOUNTED

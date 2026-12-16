@@ -1,0 +1,48 @@
+"""Fixture and transcript tests only, not a substitute for the two QEMU boots."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from check_results import EXPECTED, validate
+from run_guest import storage_fixtures
+
+
+class StorageTests(unittest.TestCase):
+    def test_read_oracle_includes_overwrite_and_unchanged_tail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp) / "write", Path(tmp) / "read"
+            src.mkdir()
+            dst.mkdir()
+            storage_fixtures(src, "storage-write")
+            storage_fixtures(dst, "storage-read")
+            for size in (0, 1, 4095, 4096, 4097):
+                data = (src / "samples" / str(size)).read_bytes()
+                self.assertEqual(len(data), size)
+                self.assertEqual(data, (dst / "samples" / str(size)).read_bytes())
+
+            chunks = [(src / name).read_bytes() for name in ("prefix", "middle", "tail")]
+            self.assertEqual(list(map(len, chunks)), [4093, 45056, 16404])
+            initial = b"".join(chunks)
+            expected = (dst / "expected-multipart").read_bytes()
+            self.assertEqual(len(expected), 65553)
+            self.assertEqual(expected[:49149], initial[:49149])
+            self.assertEqual(expected[49149:49159], (src / "patch").read_bytes())
+            self.assertNotEqual(expected[49149:49152], initial[49149:49152])
+            self.assertNotEqual(expected[49152:49159], initial[49152:49159])
+            self.assertEqual(expected[49159:], initial[49159:])
+            self.assertFalse((src / "expected-multipart").exists())
+            self.assertFalse((dst / "patch").exists())
+
+    def test_reject_legacy_or_wrong_size_even_with_clean_exit(self):
+        for suite, marker in [("storage-write", "DISK_STORED"), ("storage-read", "DISK_VERIFIED")]:
+            records = EXPECTED[suite]
+            for bad in ([line for line in records if not line.startswith(marker)],
+                        [line.replace("65553", "65552") for line in records]):
+                with self.subTest(suite=suite, records=bad), self.assertRaises(ValueError):
+                    validate("\n".join(bad) + "\nRINUX_PROBE_EXIT=0\n", suite)
+
+
+if __name__ == "__main__":
+    unittest.main()

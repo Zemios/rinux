@@ -7,6 +7,7 @@ from pathlib import Path
 CASES = Path(__file__).resolve().parents[1] / "tests/conformance/cases.txt"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 PROTOCOL = ("RINUX_PROBE_EXIT", "GUEST_", "CONFORMANCE_", "TEST", "RESULT", "REPRO_", "DYN_", "NET_", "DISK_", "THREADS_")
+STORAGE_SIZES = (0, 1, 4095, 4096, 4097, 65553)
 THREAD_RECORDS = (
     "THREADS_START", "THREADS_MUTEX_PASS", "THREADS_CONDITION_PASS", "THREADS_TIMEOUT_PASS", "THREADS_END",
 )
@@ -33,11 +34,15 @@ EXPECTED = {
         "DYN_GIT_OK", "DYN_PYTHON_OK", "DYN_GIT_PYTHON_OBJECT_OK", "DYN_END",
     ),
     "storage-write": (
-        "DISK_WRITE_START", "DISK_MOUNTED_RW", "DISK_WRITE_SYNCED", "DISK_WRITE_UNMOUNTED",
+        "DISK_WRITE_START", "DISK_MOUNTED_RW",
+        *(f"DISK_STORED={size}" for size in STORAGE_SIZES),
+        "DISK_WRITE_SYNCED", "DISK_WRITE_UNMOUNTED",
     ),
     "storage-read": (
         "DISK_READ_START", "DISK_MOUNTED_RO", "DISK_WRITE_REFUSED",
-        "DISK_READ_EXACT", "DISK_READ_UNMOUNTED",
+        "DISK_READ_EXACT",
+        *(f"DISK_VERIFIED={size}" for size in STORAGE_SIZES),
+        "DISK_READ_UNMOUNTED",
     ),
     "net-http-stdlib": ("NET_STDLIB_START", "NET_SERVER_UP", "NET_SERVED=2", "NET_STDLIB_STOPPED"),
     "net-http": (

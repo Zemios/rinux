@@ -10,6 +10,25 @@ echo DISK_MOUNTED_RW
 test ! -e /mnt/record
 printf 'Rinux ext2 persistence fixture\n' > /mnt/record.tmp
 mv /mnt/record.tmp /mnt/record
+for sample in /samples/*; do
+    size=${sample##*/}
+    file=/mnt/sample-$size
+    cat "$sample" > "$file"
+    test "$(stat -c %s "$file")" = "$size"
+    echo "DISK_STORED=$size"
+done
+
+# Reopen twice for append. Then overwrite across the 12th block boundary
+# without losing the tail or changing the final length.
+file=/mnt/multipart
+cat /prefix > "$file"
+cat /middle >> "$file"
+cat /tail >> "$file"
+test "$(stat -c %s "$file")" = 65553
+dd if=/patch of="$file" bs=1 seek=49149 conv=notrunc
+chmod 640 "$file"
+test "$(stat -c '%s %a' "$file")" = '65553 640'
+echo DISK_STORED=65553
 sync
 echo DISK_WRITE_SYNCED
 umount /mnt
